@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lisière</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lisière">
+<meta name="theme-color" content="#1c2b22">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="carte" aria-label="Carte des chasses signalées"></div>
+
+<header>
+  <div class="ligne">
+    <strong>Lisière</strong>
+    <span id="etat" role="status">Chargement…</span>
+    <button id="infos" aria-label="Informations et confidentialité">?</button>
+  </div>
+  <div class="onglets">
+    <button id="o-direct" aria-pressed="true">En ce moment</button>
+    <button id="o-dimanche" aria-pressed="false">Le dimanche</button>
+  </div>
+</header>
+
+<button id="centrer" aria-label="Centrer sur ma position">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+</button>
+
+<main>
+  <section id="p-accueil">
+    <h1 id="titre">Recherche des signalements…</h1>
+    <p class="note">Aucun signalement ne veut pas dire aucune chasse.</p>
+    <div id="liste"></div>
+    <button id="signaler" class="fort">Signaler une chasse</button>
+    <button id="sortie" class="cadre">Démarrer ma sortie</button>
+  </section>
+
+  <section id="p-types" hidden>
+    <h1>Qu'as-tu remarqué ?</h1>
+    <div id="types"></div>
+    <p class="note">Un appui suffit. On partage une zone approximative, sans nom ni photo, pendant 3 h.</p>
+    <button class="simple retour">Fermer</button>
+  </section>
+
+  <section id="p-envoye" hidden>
+    <h1 id="envoye-titre"></h1>
+    <p id="envoye-texte"></p>
+    <button class="sombre retour">Retour à la carte</button>
+    <button id="annuler-dernier" class="simple rouge">Annuler mon signalement</button>
+  </section>
+
+  <section id="p-zone" hidden>
+    <div class="ligne"><h1 id="zone-titre"></h1><strong id="zone-distance"></strong></div>
+    <p id="zone-detail"></p>
+    <div id="zone-avis">
+      <p><b>C'est toujours le cas ?</b></p>
+      <div class="deux"><button id="present" class="fort">Toujours là</button><button id="absent" class="cadre">Plus rien</button></div>
+    </div>
+    <p id="zone-info" class="note"></p>
+    <button id="annuler-zone" class="cadre rouge" hidden>Annuler mon signalement</button>
+    <button class="simple retour">Retour à la carte</button>
+  </section>
+
+  <section id="p-dimanche" hidden>
+    <h1 id="dimanche-titre"></h1>
+    <p>Chaque cercle donne le nombre de dimanches avec au moins un signalement, sur les 8 derniers.</p>
+    <p class="note">Un secteur sans cercle n'a pas été signalé. Il peut quand même être chassé.</p>
+  </section>
+
+  <section id="p-infos" hidden>
+    <h1>À savoir</h1>
+    <p>Lisière est une version de test. Elle dépend de ce que les autres signalent : reste visible, sur les sentiers, et respecte les panneaux. En cas d'urgence, appelle le 112.</p>
+    <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m. Il est relié à un numéro aléatoire propre à ce téléphone, effacé au bout de 7 jours. Le signalement est supprimé au plus tard un peu après un an.</p>
+    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Les fonds de carte viennent de l'IGN.</p>
+    <p>Signale une zone, jamais une personne. Gêner volontairement une chasse est interdit.</p>
+    <button class="sombre retour">Compris</button>
+  </section>
+
+  <section id="p-alerte" role="alert" hidden>
+    <h1 id="alerte-titre"></h1>
+    <p id="alerte-texte"></p>
+    <button id="alerte-voir" class="blanc">Voir sur la carte</button>
+    <button class="simple retour">J'ai compris</button>
+  </section>
+</main>
+<div id="message" role="status" hidden></div>
+
+<script src="vendor/capacitor.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

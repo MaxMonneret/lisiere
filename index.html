@@ -2,98 +2,79 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Lisière</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icone-180.png">
-<link rel="icon" href="icone-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Lisière">
+<title>Installer Lisière</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Signale les chasses en cours et sois prévenu quand tu cours ou te promènes. Android et iPhone.">
+<meta property="og:title" content="Lisière : les chasses en cours autour de toi">
+<meta property="og:description" content="Signale les chasses en cours et sois prévenu quand tu cours ou te promènes. Android et iPhone.">
+<meta property="og:image" content="https://maxmonneret.github.io/lisiere/icone-192.png">
 <meta name="theme-color" content="#1c2b22">
-<link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="app.css">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<script>
+// Déjà ajoutée à l'écran d'accueil depuis cette page : on ouvre directement l'appli.
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.replace('app/');
+</script>
+<style>
+@font-face{font-family:Overpass;font-weight:400;src:url(overpass-latin-400-normal.woff2)}
+@font-face{font-family:Overpass;font-weight:700;src:url(overpass-latin-700-normal.woff2)}
+@font-face{font-family:Overpass;font-weight:800;src:url(overpass-latin-800-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#1c2b22;color:#dbe5d6;font:17px/1.5 Overpass,sans-serif;color-scheme:dark}
+main{display:flex;flex-direction:column;max-width:560px;margin:auto;padding:36px 20px 48px}
+.tete{display:flex;align-items:center;gap:16px}
+.tete img{width:72px;height:72px;border-radius:18px;border:1px solid #47604f}
+h1{margin:0;font-size:44px;line-height:1;font-weight:800;color:#fff}
+h2{margin:0 0 12px;font-size:24px;line-height:1.2;color:#fff}
+section{margin-top:32px}
+b{color:#fff}
+a.bouton{display:block;padding:18px;border-radius:14px;font-size:20px;font-weight:800;text-align:center;text-decoration:none;color:#fff;background:#c23f08}
+a.iphone{background:#1b5fc1}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+ol{margin:16px 0;padding-left:24px}
+li{margin:6px 0}
+.note{margin:0;font-size:15px;color:#b9c9b6}
+.bas{margin-top:36px;padding-top:20px;border-top:1px solid #47604f}
+.bas p{margin:0 0 12px}
+.iphone-dabord #iphone{order:1}.iphone-dabord #android{order:2}.iphone-dabord .bas{order:3}
+</style>
 </head>
 <body>
-<div id="carte" aria-label="Carte des chasses signalées"></div>
-
-<header>
-  <div class="ligne">
-    <strong>Lisière</strong>
-    <span id="etat" role="status">Chargement…</span>
-    <button id="infos" aria-label="Informations et confidentialité">?</button>
-  </div>
-  <div class="onglets">
-    <button id="o-direct" aria-pressed="true">En ce moment</button>
-    <button id="o-dimanche" aria-pressed="false">Le dimanche</button>
-  </div>
-</header>
-
-<button id="centrer" aria-label="Centrer sur ma position">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-</button>
-
 <main>
-  <section id="p-accueil">
-    <h1 id="titre">Recherche des signalements…</h1>
-    <p class="note">Aucun signalement ne veut pas dire aucune chasse.</p>
-    <div id="liste"></div>
-    <button id="signaler" class="fort">Signaler une chasse</button>
-    <button id="sortie" class="cadre">Démarrer ma sortie</button>
+  <div class="tete"><img src="icone-192.png" alt=""><h1>Lisière</h1></div>
+  <p>Signale les chasses en cours et sois prévenu quand tu cours ou te promènes.</p>
+
+  <section id="android">
+    <h2>Android</h2>
+    <a class="bouton" href="https://github.com/MaxMonneret/lisiere/releases/latest/download/lisiere.apk">Télécharger pour Android</a>
+    <ol>
+      <li>Ouvre le fichier <b>lisiere.apk</b> téléchargé.</li>
+      <li>Autorise l'installation depuis ton navigateur, puis touche <b>Installer</b>.</li>
+      <li>Autorise la position et les notifications.</li>
+      <li>Avant de partir, touche <b>Démarrer ma sortie</b>.</li>
+    </ol>
+    <p class="note">Si Android refuse une mise à jour, désinstalle d'abord l'ancienne version.</p>
   </section>
 
-  <section id="p-types" hidden>
-    <h1>Qu'as-tu remarqué ?</h1>
-    <div id="types"></div>
-    <p class="note">Un appui suffit. On partage une zone approximative, sans nom ni photo, pendant 3 h.</p>
-    <button class="simple retour">Fermer</button>
+  <section id="iphone">
+    <h2>iPhone</h2>
+    <a class="bouton iphone" href="app/">Ouvrir sur iPhone</a>
+    <ol>
+      <li>Ouvre cette page dans <b>Safari</b>, puis touche le bouton bleu.</li>
+      <li>Touche <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.</li>
+      <li>Ouvre Lisière depuis l'écran d'accueil et autorise la position.</li>
+      <li>Avant de partir, touche <b>Démarrer ma sortie</b>.</li>
+    </ol>
+    <p class="note">Garde l'écran allumé pendant la sortie : iPhone verrouillé, les alertes s'arrêtent.</p>
   </section>
 
-  <section id="p-envoye" hidden>
-    <h1 id="envoye-titre"></h1>
-    <p id="envoye-texte"></p>
-    <button class="sombre retour">Retour à la carte</button>
-    <button id="annuler-dernier" class="simple rouge">Annuler mon signalement</button>
-  </section>
-
-  <section id="p-zone" hidden>
-    <div class="ligne"><h1 id="zone-titre"></h1><strong id="zone-distance"></strong></div>
-    <p id="zone-detail"></p>
-    <div id="zone-avis">
-      <p><b>C'est toujours le cas ?</b></p>
-      <div class="deux"><button id="present" class="fort">Toujours là</button><button id="absent" class="cadre">Plus rien</button></div>
-    </div>
-    <p id="zone-info" class="note"></p>
-    <button id="annuler-zone" class="cadre rouge" hidden>Annuler mon signalement</button>
-    <button class="simple retour">Retour à la carte</button>
-  </section>
-
-  <section id="p-dimanche" hidden>
-    <h1 id="dimanche-titre"></h1>
-    <p>Chaque cercle donne le nombre de dimanches avec au moins un signalement, sur les 8 derniers.</p>
-    <p class="note">Un secteur sans cercle n'a pas été signalé. Il peut quand même être chassé.</p>
-  </section>
-
-  <section id="p-infos" hidden>
-    <h1>À savoir</h1>
-    <p>Lisière est une version de test. Elle dépend de ce que les autres signalent : reste visible, sur les sentiers, et respecte les panneaux. En cas d'urgence, appelle le 112.</p>
-    <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m. Il est relié à un numéro aléatoire propre à ce téléphone, effacé au bout de 7 jours. Le signalement est supprimé au plus tard un peu après un an.</p>
-    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Les fonds de carte viennent de l'IGN.</p>
-    <p>Signale une zone, jamais une personne. Gêner volontairement une chasse est interdit.</p>
-    <button class="sombre retour">Compris</button>
-  </section>
-
-  <section id="p-alerte" role="alert" hidden>
-    <h1 id="alerte-titre"></h1>
-    <p id="alerte-texte"></p>
-    <button id="alerte-voir" class="blanc">Voir sur la carte</button>
-    <button class="simple retour">J'ai compris</button>
-  </section>
+  <div class="bas">
+    <p><b>Version de test.</b> Aucun signalement ne veut pas dire aucune chasse. Reste visible, sur les sentiers, et respecte les panneaux. Urgences : 112.</p>
+    <p class="note">Ni nom, ni e-mail, ni trajet enregistré. Un signalement garde une position arrondie à environ 200 m.</p>
+  </div>
 </main>
-<div id="message" role="status" hidden></div>
-
-<script src="vendor/capacitor.js"></script>
-<script src="vendor/leaflet.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script>
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.body.classList.add('iphone-dabord');
+</script>
 </body>
 </html>
