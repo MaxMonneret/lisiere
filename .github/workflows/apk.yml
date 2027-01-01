@@ -1,0 +1,57 @@
+name: Fabriquer l'APK
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'supabase/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NUMERO_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Préparer la clé de signature
+        env:
+          CLE_BASE64: ${{ secrets.CLE_BASE64 }}
+          CLE_SECRET: ${{ secrets.CLE_MOT_DE_PASSE }}
+        run: |
+          F="$RUNNER_TEMP/lisiere.keystore"
+          if [ -n "$CLE_BASE64" ]; then
+            echo "$CLE_BASE64" | base64 -d > "$F"
+            MDP="$CLE_SECRET"
+          else
+            echo "::warning::Pas de clé de signature enregistrée : clé temporaire. Il faudra désinstaller l'appli avant d'installer la version suivante."
+            MDP="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$F" -alias lisiere -storepass "$MDP" -keypass "$MDP" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Lisiere test"
+          fi
+          echo "::add-mask::$MDP"
+          echo "CLE_FICHIER=$F" >> "$GITHUB_ENV"
+          echo "CLE_MOT_DE_PASSE=$MDP" >> "$GITHUB_ENV"
+      - name: Compiler
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk lisiere.apk
+          gh release create "v0.1.$NUMERO_VERSION" lisiere.apk --target "$GITHUB_SHA" --latest \
+            --title "Lisière 0.1.$NUMERO_VERSION (test)" \
+            --notes "Télécharge lisiere.apk ci-dessous, puis ouvre-le sur ton téléphone Android (8 ou plus récent)."

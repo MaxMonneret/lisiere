@@ -1,0 +1,407 @@
+'use strict';
+
+const TYPES = {
+  panneau: { nom: 'Panneau de battue', rayon: 300, icone: 'M12 3l10 17H2L12 3zM12 10v4M12 17v.1' },
+  chasseurs: { nom: 'Chasseurs postés', rayon: 300, icone: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 3-7 8-7s8 2 8 7' },
+  tirs: { nom: 'Coups de feu', rayon: 600, icone: 'M4 9v6h4l5 4V5L8 9H4zM16.5 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12' },
+  chiens: { nom: 'Chiens en action', rayon: 300, icone: 'M12 12c-3 0-5 3-5 5s2 3 5 2c3 1 5 0 5-2s-2-5-5-2zM5 11v.1M9 6v.1M15 6v.1M19 11v.1' }
+};
+const ALERTE_M = 500;      // distance au bord de la zone qui déclenche l'alerte
+const AVIS_M = 1000;       // il faut être à moins de 1 km pour donner son avis
+const PRECISION_M = 300;   // au-delà, la position est trop floue pour signaler
+const POSITION_MAX = 120000; // une position de plus de 2 min n'est plus utilisée pour signaler
+
+const $ = (id) => document.getElementById(id);
+const { registerPlugin, CapacitorHttp, Capacitor } = capacitorExports;
+const natif = Capacitor.isNativePlatform();
+const GPS = registerPlugin('BackgroundGeolocation');
+const Notifs = registerPlugin('LocalNotifications');
+
+// ---------- Mémoire du téléphone ----------
+const memoire = {
+  lire(cle, defaut) { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } },
+  ecrire(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+};
+let jeton = memoire.lire('jeton', null);
+if (!jeton) { jeton = crypto.randomUUID(); memoire.ecrire('jeton', jeton); }
+let attente = memoire.lire('attente', []); // signalements pas encore envoyés
+
+// ---------- Serveur ----------
+class Refus extends Error {}
+const configure = Boolean(window.CONFIG?.url && window.CONFIG?.cle);
+
+async function rpc(fonction, donnees) {
+  if (!configure) throw new Refus("Le serveur n'est pas encore configuré.");
+  const url = `${CONFIG.url}/rest/v1/rpc/${fonction}`;
+  const headers = { apikey: CONFIG.cle, 'Content-Type': 'application/json' };
+  let statut, corps;
+  if (natif) { // requête native : Android ne la ralentit pas écran verrouillé
+    const r = await CapacitorHttp.post({ url, headers, data: donnees, connectTimeout: 10000, readTimeout: 10000 });
+    statut = r.status; corps = r.data;
+  } else {
+    const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(donnees), signal: AbortSignal.timeout(10000) });
+    statut = r.status; corps = await r.text();
+  }
+  if (typeof corps === 'string' && corps) { try { corps = JSON.parse(corps); } catch { corps = null; } }
+  if (statut === 400 || statut === 404) throw new Refus(corps?.code === 'P0001' ? corps.message : 'Le serveur a refusé la demande.');
+  if (statut < 200 || statut > 299) throw new Error(`Erreur ${statut}`);
+  return corps;
+}
+
+// ---------- Carte ----------
+const vue = memoire.lire('vue', { lat: 46.8, lng: 2.5, z: 6 });
+const carte = L.map('carte', { zoomControl: false, minZoom: 5, maxZoom: 18 }).setView([vue.lat, vue.lng], vue.z);
+carte.attributionControl.setPrefix('');
+L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+  { maxZoom: 18, attribution: '© IGN Géoplateforme' }).addTo(carte);
+const coucheZones = L.layerGroup().addTo(carte);
+const coucheMoi = L.layerGroup().addTo(carte);
+
+// ---------- État ----------
+let position = null;       // { lat, lng, precision, le }
+let zones = new Map();
+let ecran = 'accueil';
+let choisie = null;        // identifiant de la zone ouverte
+let dernierEnvoi = null;
+let majOk = null;          // heure du dernier chargement réussi
+let dernierChargement = 0;
+let enSortie = false;
+let suivre = true;
+let veilleur = null;
+const alertees = new Set();
+
+const PANNEAUX = ['accueil', 'types', 'envoye', 'zone', 'dimanche', 'infos', 'alerte'];
+function montrer(nom) {
+  ecran = nom;
+  for (const p of PANNEAUX) $(`p-${p}`).hidden = p !== nom;
+  $('o-direct').setAttribute('aria-pressed', nom !== 'dimanche');
+  $('o-dimanche').setAttribute('aria-pressed', nom === 'dimanche');
+  dessiner();
+}
+let minuterie;
+function dire(texte) {
+  $('message').textContent = texte;
+  $('message').hidden = false;
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => { $('message').hidden = true; }, 5000);
+}
+
+const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+function age(iso) {
+  const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  return m < 1 ? "À l'instant" : m < 60 ? `Il y a ${m} min` : `Il y a ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+const auBord = (z) => position ? Math.max(0, carte.distance([position.lat, position.lng], [z.lat, z.lng]) - TYPES[z.type].rayon) : null;
+function distance(z) {
+  const d = auBord(z);
+  if (d === null) return '';
+  if (d === 0) return 'Ici';
+  return d < 1000 ? `${Math.max(50, Math.round(d / 50) * 50)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+}
+const avis = (z) => z.enAttente ? 'En attente de réseau' : z.mien ? 'Signalé par toi'
+  : z.confirmations > 1 ? `Confirmé par ${z.confirmations} personnes`
+  : z.confirmations === 1 ? 'Confirmé par 1 personne' : 'Pas encore confirmé';
+
+function actives() {
+  const t = Date.now();
+  const locales = attente.map((a) => ({
+    id: a.p_id, type: a.p_type, lat: a.p_lat, lng: a.p_lng, dernier_vu: a.p_vu_le,
+    expire_le: new Date(Date.parse(a.p_vu_le) + 3 * 3600e3).toISOString(),
+    confirmations: 0, mien: true, mon_avis: null, enAttente: true
+  }));
+  return [...zones.values(), ...locales].filter((z) => Date.parse(z.expire_le) > t);
+}
+
+// ---------- Affichage ----------
+function dessiner() {
+  $('etat').textContent = !configure ? 'Serveur non configuré'
+    : attente.length ? `${attente.length} en attente de réseau`
+    : !majOk ? 'Connexion…'
+    : Date.now() - majOk > 180000 ? `Hors ligne depuis ${heure(majOk)}` : `À jour à ${heure(majOk)}`;
+  if (ecran === 'dimanche') return;
+
+  const liste = actives().map((z) => ({ ...z, d: auBord(z) }))
+    .sort((a, b) => a.d === null ? Date.parse(b.dernier_vu) - Date.parse(a.dernier_vu) : a.d - b.d);
+  coucheZones.clearLayers();
+  for (const z of liste) {
+    const vieux = Date.now() - Date.parse(z.dernier_vu) > 3600e3;
+    L.circle([z.lat, z.lng], {
+      radius: TYPES[z.type].rayon, color: '#a63304', weight: 3, dashArray: vieux ? '6 6' : null,
+      fillColor: '#c23f08', fillOpacity: vieux ? 0.3 : 0.55
+    }).on('click', () => ouvrir(z.id)).addTo(coucheZones);
+  }
+
+  const proches = liste.filter((z) => z.d === null ? carte.getBounds().contains([z.lat, z.lng]) : z.d < 10000);
+  const ou = position ? 'à moins de 10 km' : 'sur cette carte';
+  $('titre').textContent = !majOk && !liste.length ? (configure ? 'Recherche des signalements…' : 'Serveur non configuré')
+    : proches.length === 0 ? `Aucun signalement ${ou}`
+    : proches.length === 1 ? `1 chasse signalée ${ou}` : `${proches.length} chasses signalées ${ou}`;
+  $('liste').replaceChildren(...proches.slice(0, 10).map((z) => {
+    const b = document.createElement('button');
+    const g = document.createElement('span');
+    const p = document.createElement('small');
+    const d = document.createElement('span');
+    g.textContent = TYPES[z.type].nom;
+    p.textContent = `${age(z.dernier_vu)}, ${avis(z).toLowerCase()}`;
+    d.textContent = distance(z);
+    g.append(p); b.append(g, d);
+    b.onclick = () => { ouvrir(z.id); carte.setView([z.lat, z.lng], Math.max(carte.getZoom(), 14)); suivre = false; };
+    return b;
+  }));
+
+  if (ecran === 'zone') {
+    const z = liste.find((x) => x.id === choisie);
+    if (!z) { montrer('accueil'); return; }
+    const proche = z.d !== null && z.d < AVIS_M;
+    const sansAvis = z.mon_avis === null || z.mon_avis === undefined;
+    $('zone-titre').textContent = TYPES[z.type].nom;
+    $('zone-distance').textContent = distance(z);
+    $('zone-detail').textContent = `${age(z.dernier_vu)}. ${avis(z)}. Disparaît à ${heure(z.expire_le)} sans nouvelle confirmation.`;
+    $('zone-avis').hidden = z.mien || !proche;
+    $('annuler-zone').hidden = !z.mien;
+    $('zone-info').textContent = z.mien ? '' : !proche ? 'Tu pourras donner ton avis à moins de 1 km de la zone.'
+      : sansAvis ? 'La zone est retirée après deux avis « Plus rien ».'
+      : z.mon_avis ? 'Tu as répondu « Toujours là ».' : 'Tu as répondu « Plus rien ».';
+  }
+}
+function ouvrir(id) { choisie = id; montrer('zone'); }
+
+function dessinerMoi() {
+  coucheMoi.clearLayers();
+  if (!position) return;
+  const p = [position.lat, position.lng];
+  L.circle(p, { radius: position.precision, stroke: false, fillColor: '#1b5fc1', fillOpacity: 0.12, interactive: false }).addTo(coucheMoi);
+  L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: '#1b5fc1', fillOpacity: 1, interactive: false }).addTo(coucheMoi);
+}
+
+// ---------- Chargement ----------
+const carre = (lat, lng, km) => {
+  const a = km / 111, b = a / Math.cos(lat * Math.PI / 180);
+  return { p_sud: lat - a, p_nord: lat + a, p_ouest: lng - b, p_est: lng + b };
+};
+let chargement = null;
+function charger() {
+  if (!configure) { dessiner(); return Promise.resolve(); }
+  chargement ??= (async () => {
+    dernierChargement = Date.now();
+    try {
+      await viderAttente();
+      const b = carte.getBounds();
+      const demandes = [];
+      if (!document.hidden || !position) demandes.push({ p_sud: b.getSouth(), p_ouest: b.getWest(), p_nord: b.getNorth(), p_est: b.getEast() });
+      // Centre arrondi : le serveur ne reçoit pas la position exacte.
+      if (position) demandes.push(carre(Math.round(position.lat * 50) / 50, Math.round(position.lng * 50) / 50, 14));
+      const recus = await Promise.all(demandes.map((d) => rpc('lister', { ...d, p_jeton: jeton })));
+      zones = new Map(recus.flat().filter((z) => TYPES[z.type]).map((z) => [z.id, z]));
+      majOk = Date.now();
+    } catch { /* hors ligne : on garde les zones connues jusqu'à leur expiration */ }
+  })().finally(() => { chargement = null; dessiner(); verifierAlerte(); });
+  return chargement;
+}
+
+async function viderAttente() {
+  for (const a of [...attente]) {
+    if (Date.now() - Date.parse(a.p_vu_le) < 3 * 3600e3) {
+      try { await rpc('signaler', a); } catch (e) {
+        if (!(e instanceof Refus)) throw e;
+        dire(e.message);
+      }
+    }
+    attente = attente.filter((x) => x.p_id !== a.p_id);
+    memoire.ecrire('attente', attente);
+  }
+}
+
+// ---------- Actions ----------
+async function signaler(type) {
+  if (!position || Date.now() - position.le > POSITION_MAX) return dire('Position GPS introuvable pour le moment. Réessaie dans quelques secondes.');
+  if (position.precision > PRECISION_M) return dire('Position GPS trop imprécise. Attends quelques secondes à découvert.');
+  const arrondi = (v) => Number((Math.round(v / 0.002) * 0.002).toFixed(3));
+  dernierEnvoi = crypto.randomUUID();
+  const moi = dernierEnvoi;
+  attente.push({ p_id: moi, p_type: type, p_lat: arrondi(position.lat), p_lng: arrondi(position.lng), p_vu_le: new Date().toISOString(), p_jeton: jeton });
+  memoire.ecrire('attente', attente);
+  $('envoye-titre').textContent = 'Envoi en cours…';
+  $('envoye-texte').textContent = TYPES[type].nom;
+  montrer('envoye');
+  if (chargement) await chargement;
+  await charger();
+  if (dernierEnvoi !== moi || ecran !== 'envoye') return;
+  if (attente.some((a) => a.p_id === moi)) {
+    $('envoye-titre').textContent = 'Enregistré, pas encore envoyé';
+    $('envoye-texte').textContent = "Pas de réseau ici. L'envoi se fera dès que possible, tant que l'appli est ouverte ou en sortie.";
+  } else if (zones.has(moi)) {
+    $('envoye-titre').textContent = "C'est signalé, merci";
+    $('envoye-texte').textContent = `${TYPES[type].nom}. Les prochains qui passent pourront confirmer.`;
+  } else {
+    montrer('accueil');
+  }
+}
+async function annuler(id) {
+  try {
+    if (chargement) await chargement;
+    // Il a pu partir sans que la réponse nous revienne : on prévient toujours le serveur.
+    await rpc('annuler', { p_id: id, p_jeton: jeton });
+    attente = attente.filter((a) => a.p_id !== id);
+    memoire.ecrire('attente', attente);
+    zones.delete(id);
+    montrer('accueil');
+    dire('Signalement annulé.');
+  } catch (e) { dire(e instanceof Refus ? e.message : "Pas de réseau : l'annulation n'est pas partie. Réessaie."); }
+}
+async function voter(present) {
+  const id = choisie;
+  $('present').disabled = $('absent').disabled = true;
+  try {
+    await rpc('voter', { p_id: id, p_present: present, p_jeton: jeton });
+    dire(present ? 'Merci, la zone est prolongée.' : "Merci, c'est noté.");
+    if (chargement) await chargement;
+    await charger();
+  } catch (e) { dire(e instanceof Refus ? e.message : 'Pas de réseau. Réessaie dans un moment.'); }
+  $('present').disabled = $('absent').disabled = false;
+}
+
+// ---------- Alerte ----------
+function verifierAlerte() {
+  if (!position) return;
+  const z = actives().filter((x) => !x.mien && !alertees.has(x.id) && auBord(x) < ALERTE_M).sort((a, b) => auBord(a) - auBord(b))[0];
+  if (!z) return;
+  alertees.add(z.id);
+  const titre = auBord(z) === 0 ? 'Tu es dans une zone de chasse signalée' : `Chasse signalée à ${distance(z)}`;
+  const texte = `${TYPES[z.type].nom}. ${age(z.dernier_vu)}. ${avis(z)}.`;
+  choisie = z.id;
+  $('alerte-titre').textContent = titre;
+  $('alerte-texte').textContent = texte;
+  montrer('alerte');
+  if (natif) {
+    Notifs.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: titre, body: texte, channelId: 'alertes' }] }).catch(() => {});
+  } else navigator.vibrate?.([400, 200, 400]);
+}
+
+// ---------- Position ----------
+function recuePosition(lat, lng, precision, le) {
+  const premiere = !position;
+  position = { lat, lng, precision, le };
+  dessinerMoi();
+  if (premiere) carte.setView([lat, lng], 14);
+  else if (suivre && !document.hidden) carte.panTo([lat, lng]);
+  dessiner();
+  verifierAlerte();
+  // En arrière-plan, c'est le GPS qui cadence le chargement : les minuteries y sont ralenties.
+  if (premiere || Date.now() - dernierChargement > 45000) charger();
+}
+let tour = 0;
+async function suivreGPS(arrierePlan) {
+  const moi = ++tour;
+  if (!natif) {
+    if (veilleur !== null) navigator.geolocation.clearWatch(veilleur);
+    veilleur = navigator.geolocation.watchPosition(
+      (p) => recuePosition(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp),
+      (e) => { if (e.code === 1) dire('Autorise la position pour recevoir les alertes.'); }, { enableHighAccuracy: true });
+    return;
+  }
+  const options = { requestPermissions: true, stale: false, distanceFilter: arrierePlan ? 20 : 10 };
+  if (arrierePlan) Object.assign(options, { backgroundTitle: 'Sortie en cours', backgroundMessage: 'Lisière surveille les chasses signalées autour de toi.' });
+  const ancien = veilleur;
+  const nouveau = await GPS.addWatcher(options, (p, erreur) => {
+    if (moi !== tour) return;
+    if (erreur) {
+      if (erreur.code === 'NOT_AUTHORIZED') {
+        if (enSortie) marquerSortie(false);
+        dire("Position refusée. Autorise-la dans les réglages d'Android pour recevoir les alertes.");
+      }
+      return;
+    }
+    if (p) recuePosition(p.latitude, p.longitude, p.accuracy, p.time);
+  });
+  if (ancien) await GPS.removeWatcher({ id: ancien });
+  veilleur = nouveau;
+}
+function marquerSortie(oui) {
+  enSortie = oui;
+  $('sortie').setAttribute('aria-pressed', oui);
+  $('sortie').textContent = oui ? 'Sortie en cours : arrêter' : 'Démarrer ma sortie';
+}
+async function basculerSortie() {
+  const oui = !enSortie;
+  $('sortie').disabled = true;
+  try {
+    if (oui && natif) {
+      const { display } = await Notifs.requestPermissions();
+      if (display !== 'granted') {
+        dire("Autorise les notifications : sans elles, pas d'alerte écran verrouillé.");
+        return;
+      }
+    }
+    await suivreGPS(oui);
+    marquerSortie(oui);
+    if (oui) { alertees.clear(); dire(natif ? 'Tu peux verrouiller ton téléphone, les alertes restent actives.' : "Dans un navigateur, garde l'écran allumé."); }
+  } catch { dire("Impossible d'activer le GPS."); } finally { $('sortie').disabled = false; }
+}
+
+// ---------- Historique ----------
+async function dimanches() {
+  $('dimanche-titre').textContent = 'Chargement…';
+  coucheZones.clearLayers();
+  montrer('dimanche');
+  const b = carte.getBounds();
+  try {
+    const r = await rpc('dimanches', { p_sud: b.getSouth(), p_ouest: b.getWest(), p_nord: b.getNorth(), p_est: b.getEast() });
+    if (ecran !== 'dimanche') return;
+    coucheZones.clearLayers();
+    for (const s of r) {
+      L.circle([s.lat, s.lng], { radius: 550, stroke: false, fillColor: '#962800', fillOpacity: 0.25 + Number(s.nb) * 0.07 })
+        .bindTooltip(`${Number(s.nb)} sur 8`, { permanent: true, direction: 'center', className: 'etiquette' }).addTo(coucheZones);
+    }
+    $('dimanche-titre').textContent = r.length ? 'Secteurs signalés le dimanche' : 'Aucun dimanche signalé sur cette carte';
+  } catch (e) {
+    if (ecran === 'dimanche') $('dimanche-titre').textContent = e instanceof Refus ? e.message : 'Pas de réseau pour charger les dimanches';
+  }
+}
+
+// ---------- Branchements ----------
+for (const [type, t] of Object.entries(TYPES)) {
+  const b = document.createElement('button');
+  b.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a63304" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t.icone}"/></svg>`;
+  b.append(t.nom);
+  b.onclick = () => signaler(type);
+  $('types').append(b);
+}
+document.querySelectorAll('.retour').forEach((b) => { b.onclick = () => montrer('accueil'); });
+$('signaler').onclick = () => montrer('types');
+$('sortie').onclick = basculerSortie;
+$('infos').onclick = () => montrer('infos');
+$('o-direct').onclick = () => montrer('accueil');
+$('o-dimanche').onclick = dimanches;
+$('present').onclick = () => voter(true);
+$('absent').onclick = () => voter(false);
+$('annuler-zone').onclick = () => annuler(choisie);
+$('annuler-dernier').onclick = () => annuler(dernierEnvoi);
+$('alerte-voir').onclick = () => {
+  const z = actives().find((x) => x.id === choisie);
+  if (z) { suivre = false; carte.setView([z.lat, z.lng], 14); }
+  montrer('zone');
+};
+$('centrer').onclick = () => {
+  suivre = true;
+  if (position) carte.setView([position.lat, position.lng], Math.max(14, carte.getZoom()));
+  else dire('Recherche de ta position…');
+};
+carte.on('dragstart', () => { suivre = false; });
+let apresDeplacement;
+carte.on('moveend', () => {
+  const c = carte.getCenter();
+  memoire.ecrire('vue', { lat: c.lat, lng: c.lng, z: carte.getZoom() });
+  clearTimeout(apresDeplacement);
+  apresDeplacement = setTimeout(() => { if (ecran === 'dimanche') dimanches(); else if (!document.hidden && !suivre) charger(); }, 600);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) charger(); });
+window.addEventListener('online', charger);
+setInterval(() => { if (!document.hidden) charger(); }, 30000);
+
+if (natif) {
+  Notifs.createChannel({ id: 'alertes', name: 'Chasses à proximité', importance: 5, vibration: true, visibility: 1 }).catch(() => {});
+}
+if (!memoire.lire('accueilVu', false)) { memoire.ecrire('accueilVu', true); montrer('infos'); } else montrer('accueil');
+charger();
+suivreGPS(false).catch(() => dire('GPS indisponible.'));

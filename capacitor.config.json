@@ -1,0 +1,17 @@
+{
+  "appId": "fr.maxmonneret.lisiere",
+  "appName": "Lisière",
+  "webDir": "www",
+  "android": {
+    "useLegacyBridge": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_notif",
+      "iconColor": "#C23F08"
+    },
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  }
+}
