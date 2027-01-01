@@ -71,12 +71,13 @@ let suivre = true;
 let veilleur = null;
 const alertees = new Set();
 
-const PANNEAUX = ['accueil', 'types', 'envoye', 'zone', 'dimanche', 'infos', 'alerte'];
+const PANNEAUX = ['accueil', 'bienvenue', 'types', 'envoye', 'zone', 'dimanche', 'activite', 'bilan', 'infos', 'alerte'];
 function montrer(nom) {
   ecran = nom;
   for (const p of PANNEAUX) $(`p-${p}`).hidden = p !== nom;
-  $('o-direct').setAttribute('aria-pressed', nom !== 'dimanche');
+  $('o-direct').setAttribute('aria-pressed', nom !== 'dimanche' && nom !== 'activite');
   $('o-dimanche').setAttribute('aria-pressed', nom === 'dimanche');
+  $('o-activite').setAttribute('aria-pressed', nom === 'activite');
   dessiner();
 }
 let minuterie;
@@ -216,19 +217,20 @@ async function signaler(type) {
   if (position.precision > PRECISION_M) return dire('Position GPS trop imprécise. Attends quelques secondes à découvert.');
   const arrondi = (v) => Number((Math.round(v / 0.002) * 0.002).toFixed(3));
   dernierEnvoi = crypto.randomUUID();
-  const moi = dernierEnvoi;
-  attente.push({ p_id: moi, p_type: type, p_lat: arrondi(position.lat), p_lng: arrondi(position.lng), p_vu_le: new Date().toISOString(), p_jeton: jeton, p_pseudo: $('pseudo').value.trim() || null });
+  const id = dernierEnvoi;
+  attente.push({ p_id: id, p_type: type, p_lat: arrondi(position.lat), p_lng: arrondi(position.lng), p_vu_le: new Date().toISOString(), p_jeton: jeton, p_pseudo: $('pseudo').value.trim() || null });
   memoire.ecrire('attente', attente);
+  moi.signalements[id] = { c: 0, p: 0 }; garderMoi();
   $('envoye-titre').textContent = 'Envoi en cours…';
   $('envoye-texte').textContent = TYPES[type].nom;
   montrer('envoye');
   if (chargement) await chargement;
   await charger();
-  if (dernierEnvoi !== moi || ecran !== 'envoye') return;
-  if (attente.some((a) => a.p_id === moi)) {
+  if (dernierEnvoi !== id || ecran !== 'envoye') return;
+  if (attente.some((a) => a.p_id === id)) {
     $('envoye-titre').textContent = 'Enregistré, pas encore envoyé';
     $('envoye-texte').textContent = "Pas de réseau ici. L'envoi se fera dès que possible, tant que l'appli est ouverte ou en sortie.";
-  } else if (zones.has(moi)) {
+  } else if (zones.has(id)) {
     $('envoye-titre').textContent = "C'est signalé, merci";
     $('envoye-texte').textContent = `${TYPES[type].nom}. Les prochains qui passent pourront confirmer.`;
   } else {
@@ -243,6 +245,7 @@ async function annuler(id) {
     attente = attente.filter((a) => a.p_id !== id);
     memoire.ecrire('attente', attente);
     zones.delete(id);
+    delete moi.signalements[id]; garderMoi();
     montrer('accueil');
     dire('Signalement annulé.');
   } catch (e) { dire(e instanceof Refus ? e.message : "Pas de réseau : l'annulation n'est pas partie. Réessaie."); }
@@ -252,6 +255,7 @@ async function voter(present) {
   $('present').disabled = $('absent').disabled = true;
   try {
     await rpc('voter', { p_id: id, p_present: present, p_jeton: jeton });
+    moi.avis[id] = 1; garderMoi();
     dire(present ? 'Merci, la zone est prolongée.' : "Merci, c'est noté.");
     if (chargement) await chargement;
     await charger();
@@ -265,6 +269,8 @@ function verifierAlerte() {
   const z = actives().filter((x) => !x.mien && !alertees.has(x.id) && auBord(x) < ALERTE_M).sort((a, b) => auBord(a) - auBord(b))[0];
   if (!z) return;
   alertees.add(z.id);
+  rpc('prevenu', { p_id: z.id, p_jeton: jeton }).catch(() => {});
+  if (trace) trace.alertes++;
   const titre = auBord(z) === 0 ? 'Tu es dans une zone de chasse signalée' : `Chasse signalée à ${distance(z)}`;
   const texte = `${TYPES[z.type].nom}, signalé à ${signe(z)}. ${avis(z)}.`;
   choisie = z.id;
@@ -298,6 +304,7 @@ function biper() {
 // ---------- Position ----------
 function recuePosition(lat, lng, precision, le) {
   const premiere = !position;
+  if (trace) avancer(lat, lng, precision, le);
   position = { lat, lng, precision, le };
   dessinerMoi();
   if (premiere) carte.setView([lat, lng], 14);
@@ -335,9 +342,12 @@ async function suivreGPS(arrierePlan) {
   veilleur = nouveau;
 }
 function marquerSortie(oui) {
+  if (oui && !enSortie) trace = { debut: Date.now(), m: 0, alertes: 0, der: null };
+  const finie = enSortie && !oui;
   enSortie = oui;
   $('sortie').setAttribute('aria-pressed', oui);
   $('sortie').textContent = oui ? 'Sortie en cours : arrêter' : 'Démarrer ma sortie';
+  if (finie) terminerSortie(true);
 }
 async function basculerSortie() {
   const oui = !enSortie;
@@ -385,6 +395,107 @@ async function dimanches() {
   }
 }
 
+// ---------- Activité ----------
+// Ces compteurs restent dans le téléphone : le serveur oublie qui a signalé au bout de 7 jours.
+const moi = Object.assign({ sorties: 0, m: 0, calmes: 0, avis: {}, signalements: {}, vus: 0 }, memoire.lire('moi', {}));
+const garderMoi = () => memoire.ecrire('moi', moi);
+let trace = null; // sortie en cours : durée, mètres et nombre d'alertes, jamais le parcours
+
+function avancer(lat, lng, precision, le) {
+  if (precision > 40) return;
+  const d = trace.der ? carte.distance([trace.der.lat, trace.der.lng], [lat, lng]) : 0;
+  if (trace.der && d < 15) return;
+  const s = trace.der ? (le - trace.der.le) / 1000 : 0;
+  if (trace.der && s > 0 && d / s < 12) trace.m += d; // au-delà de 43 km/h, saut de GPS ou voiture
+  trace.der = { lat, lng, le };
+  memoire.ecrire('trace', { debut: trace.debut, fin: Date.now(), m: trace.m, alertes: trace.alertes });
+}
+const km = (m) => (m / 1000).toFixed(1).replace('.', ',');
+function terminerSortie(montrerBilan) {
+  const t = trace;
+  trace = null;
+  memoire.ecrire('trace', null);
+  if (!t || t.m < 300) return; // appui par erreur ou essai à la maison
+  const minutes = Math.max(1, Math.round(((t.fin ?? Date.now()) - t.debut) / 60000));
+  moi.sorties++; moi.m += t.m;
+  if (!t.alertes) moi.calmes++;
+  garderMoi();
+  if (!montrerBilan) return;
+  $('bilan-titre').textContent = t.alertes ? 'Sortie terminée' : 'Belle sortie, sans alerte';
+  $('bilan-texte').textContent = `${km(t.m)}\u00a0km en ${minutes < 60 ? `${minutes}\u00a0min` : `${Math.floor(minutes / 60)}\u00a0h ${String(minutes % 60).padStart(2, '0')}`}.`
+    + (t.alertes ? ` Tu as été prévenu de ${t.alertes > 1 ? `${t.alertes} chasses` : '1 chasse'}.` : '')
+    + " Tu as vu un panneau ou entendu des tirs ? Signale-le, ça servira aux suivants.";
+  montrer('bilan');
+}
+
+const NIVEAUX = [[0, 'Promeneur'], [1, 'Éclaireur'], [5, 'Vigie'], [15, 'Gardien des sentiers'], [40, 'Grand chêne']];
+const compter = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+function dessinerMoiActivite() {
+  const s = Object.values(moi.signalements);
+  const prevenus = s.reduce((a, x) => a + x.p, 0);
+  const aides = s.filter((x) => x.c > 0).length + Object.keys(moi.avis).length;
+  $('act-titre').textContent = prevenus ? `${compter(prevenus, 'personne prévenue', 'personnes prévenues')} grâce à toi`
+    : s.length ? 'Merci, tu veilles sur les suivants' : 'Ton premier signalement peut aider quelqu\'un';
+  $('act-texte').textContent = prevenus === 1 ? 'Elle a reçu une alerte avant d\'arriver sur une zone que tu as signalée.'
+    : prevenus ? 'Elles ont reçu une alerte avant d\'arriver sur une zone que tu as signalée.'
+    : s.length ? 'Tu verras ici combien de personnes tes signalements ont prévenues.'
+    : 'Un panneau de battue, des coups de feu ? Deux appuis, et les suivants sont prévenus.';
+  $('act-sorties').textContent = moi.sorties;
+  $('act-sorties-nom').textContent = moi.sorties > 1 ? 'sorties' : 'sortie';
+  $('act-km').textContent = moi.m < 100000 ? km(moi.m) : Math.round(moi.m / 1000);
+  $('act-calmes').textContent = moi.calmes;
+  const i = NIVEAUX.findLastIndex(([n]) => aides >= n);
+  const suivant = NIVEAUX[i + 1];
+  $('act-niveau').textContent = NIVEAUX[i][1];
+  $('act-prochain').textContent = suivant ? `Encore ${compter(suivant[0] - aides, 'coup de main', 'coups de main')} : ${suivant[1]}` : 'Dernier niveau atteint';
+  $('act-jauge').style.width = `${suivant ? Math.max(4, 100 * (aides - NIVEAUX[i][0]) / (suivant[0] - NIVEAUX[i][0])) : 100}%`;
+}
+async function majMoi() {
+  if (!configure || !Object.keys(moi.signalements).length) return;
+  for (const r of await rpc('mes_signalements', { p_jeton: jeton })) {
+    const x = moi.signalements[r.id] ??= { c: 0, p: 0 };
+    x.c = Math.max(x.c, Number(r.confirmations)); x.p = Math.max(x.p, Number(r.prevenus));
+  }
+  const prevenus = Object.values(moi.signalements).reduce((a, x) => a + x.p, 0);
+  const nouveaux = prevenus - moi.vus;
+  moi.vus = prevenus; garderMoi();
+  if (nouveaux > 0 && ecran !== 'activite') dire(`Bien joué : ${compter(nouveaux, 'personne prévenue', 'personnes prévenues')} grâce à toi.`);
+}
+async function activite() {
+  dessinerMoiActivite();
+  $('act-secteur').textContent = 'Chargement…';
+  $('act-fil').replaceChildren();
+  montrer('activite');
+  $('p-activite').scrollTop = 0;
+  const c = position ?? carte.getCenter();
+  try {
+    const [a] = await Promise.all([rpc('activite', carre(Math.round(c.lat * 50) / 50, Math.round(c.lng * 50) / 50, 25)), majMoi()]);
+    if (ecran !== 'activite') return;
+    dessinerMoiActivite();
+    $('act-secteur').textContent = a.signalements
+      ? `Ces 7 derniers jours, à environ 25 km : ${compter(a.signalements, 'signalement', 'signalements')}, ${compter(a.participants, 'participant', 'participants')}, ${compter(a.prevenus, 'personne prévenue', 'personnes prévenues')}.`
+      : 'Personne n\'a encore signalé ici cette semaine. Tu peux être le premier.';
+    $('act-fil').replaceChildren(...a.fil.filter((f) => TYPES[f.type]).map((f) => {
+      const d = document.createElement('div'), g = document.createElement('span'), p = document.createElement('small'), e = document.createElement('span');
+      const hier = new Date(f.vu_le).toDateString() !== new Date().toDateString();
+      g.textContent = TYPES[f.type].nom;
+      p.textContent = `${hier ? 'Hier à ' : ''}${heure(f.vu_le)} par ${f.pseudo || 'un anonyme'}${f.actif ? '' : ', terminé'}`;
+      e.textContent = position ? distance(f) : '';
+      g.append(p); d.append(g, e);
+      return d;
+    }));
+  } catch { if (ecran === 'activite') $('act-secteur').textContent = 'Pas de réseau pour voir l\'activité autour de toi.'; }
+}
+async function inviter() {
+  const url = ADRESSES_MAJ.find((a) => location.href.startsWith(a)) ?? ADRESSES_MAJ[0];
+  const texte = 'Je cours et me promène avec Promenons-nous : on se prévient entre nous des chasses en cours. Rejoins-moi :';
+  try {
+    if (!natif && navigator.share) { await navigator.share({ text: texte, url }); return; }
+    await navigator.clipboard.writeText(`${texte} ${url}`);
+    dire('Invitation copiée. Colle-la dans un message à ton ami.');
+  } catch (e) { if (e.name !== 'AbortError') dire(`Partage ce lien : ${url}`); }
+}
+
 // ---------- Mise à jour automatique (Android) ----------
 // Les écrans viennent de la page web ; l'APK ne change que si la partie Android change.
 const ADRESSES_MAJ = ['https://maxmonneret.github.io/lisiere/', 'https://maxmonneret.github.io/promenons-nous/'];
@@ -416,7 +527,7 @@ async function chercherMaj() {
       : await Maj.download({ url: `${base}maj/${infos.version}.zip`, version: infos.version, checksum: infos.checksum });
     if (chargement) await chargement;
     // Jamais pendant une sortie ou un signalement : le changement recharge l'appli.
-    if (enSortie || $('sortie').disabled || !['accueil', 'infos'].includes(ecran)) { majLe = 0; return; }
+    if (enSortie || $('sortie').disabled || !['accueil', 'bienvenue', 'infos'].includes(ecran)) { majLe = 0; return; }
     await Maj.set({ id: paquet.id });
   } catch { /* hors ligne : on réessaiera à la prochaine ouverture */ } finally { majEnCours = false; }
 }
@@ -434,9 +545,12 @@ $('pseudo').oninput = () => memoire.ecrire('pseudo', $('pseudo').value.trim());
 document.querySelectorAll('.retour').forEach((b) => { b.onclick = () => montrer('accueil'); });
 $('signaler').onclick = () => montrer('types');
 $('sortie').onclick = basculerSortie;
-$('infos').onclick = () => montrer('infos');
+$('infos').onclick = $('voir-donnees').onclick = () => montrer('infos');
 $('o-direct').onclick = () => montrer('accueil');
 $('o-dimanche').onclick = dimanches;
+$('o-activite').onclick = activite;
+$('bilan-activite').onclick = activite;
+$('inviter').onclick = inviter;
 $('present').onclick = () => voter(true);
 $('absent').onclick = () => voter(false);
 $('annuler-zone').onclick = () => annuler(choisie);
@@ -466,8 +580,10 @@ setInterval(() => { if (!document.hidden) charger(); }, 30000);
 if (natif) {
   Notifs.createChannel({ id: 'alertes', name: 'Chasses à proximité', importance: 5, vibration: true, visibility: 1 }).catch(() => {});
 }
-if (!memoire.lire('accueilVu', false)) { memoire.ecrire('accueilVu', true); montrer('infos'); } else montrer('accueil');
-charger();
+if (!memoire.lire('accueilVu', false)) { memoire.ecrire('accueilVu', true); montrer('bienvenue'); } else montrer('accueil');
+trace = memoire.lire('trace', null); // appli fermée pendant une sortie : on la compte quand même
+if (trace) terminerSortie(false);
+charger().then(majMoi).catch(() => {});
 suivreGPS(false).catch(() => dire('GPS indisponible.'));
 fetch('version.json').then((r) => r.json()).then((v) => { $('version').textContent = `Version ${v.version}`; }).catch(() => {});
 if (natif) Maj.notifyAppReady().then(chercherMaj, () => {});
