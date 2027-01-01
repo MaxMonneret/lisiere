@@ -96,7 +96,7 @@ function distance(z) {
   const d = auBord(z);
   if (d === null) return '';
   if (d === 0) return 'Ici';
-  return d < 1000 ? `${Math.max(50, Math.round(d / 50) * 50)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+  return d < 1000 ? `${Math.max(50, Math.round(d / 50) * 50)}\u00a0m` : `${(d / 1000).toFixed(1).replace('.', ',')}\u00a0km`;
 }
 const avis = (z) => z.enAttente ? 'En attente de réseau' : z.mien ? 'Signalé par toi'
   : z.confirmations > 1 ? `Confirmé par ${z.confirmations} personnes`
@@ -132,7 +132,7 @@ function dessiner() {
   }
 
   const proches = liste.filter((z) => z.d === null ? carte.getBounds().contains([z.lat, z.lng]) : z.d < 10000);
-  const ou = position ? 'à moins de 10 km' : 'sur cette carte';
+  const ou = position ? 'à moins de 10\u00a0km' : 'sur cette carte';
   $('titre').textContent = !majOk && !liste.length ? (configure ? 'Recherche des signalements…' : 'Serveur non configuré')
     : proches.length === 0 ? `Aucun signalement ${ou}`
     : proches.length === 1 ? `1 chasse signalée ${ou}` : `${proches.length} chasses signalées ${ou}`;
