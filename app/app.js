@@ -16,6 +16,7 @@ const { registerPlugin, CapacitorHttp, Capacitor } = capacitorExports;
 const natif = Capacitor.isNativePlatform();
 const GPS = registerPlugin('BackgroundGeolocation');
 const Notifs = registerPlugin('LocalNotifications');
+const Maj = registerPlugin('CapacitorUpdater');
 
 // ---------- Mémoire du téléphone ----------
 const memoire = {
@@ -384,6 +385,42 @@ async function dimanches() {
   }
 }
 
+// ---------- Mise à jour automatique (Android) ----------
+// Les écrans viennent de la page web ; l'APK ne change que si la partie Android change.
+const ADRESSES_MAJ = ['https://maxmonneret.github.io/lisiere/', 'https://maxmonneret.github.io/promenons-nous/'];
+const NUMERO = /^1\.0\.(\d+)$/;
+let majLe = 0, majEnCours = false;
+async function chercherMaj() {
+  if (!natif || enSortie || majEnCours || Date.now() - majLe < 600000) return;
+  majEnCours = true;
+  try {
+    let infos = null, base = null;
+    for (base of ADRESSES_MAJ) {
+      const r = await CapacitorHttp.get({ url: `${base}maj/version.json?t=${Date.now()}`, connectTimeout: 10000, readTimeout: 10000 });
+      const d = typeof r.data === 'string' && r.status === 200 ? JSON.parse(r.data) : r.data;
+      if (r.status === 200 && NUMERO.test(d?.version)) { infos = d; break; }
+    }
+    if (!infos) return;
+    majLe = Date.now();
+    const actuel = await Maj.current();
+    let version = actuel.bundle.version;
+    if (!NUMERO.test(version)) version = (await (await fetch('version.json')).json()).version;
+    const n = (v) => Number(NUMERO.exec(v)?.[1] ?? 0);
+    if (n(infos.version) <= n(version)) return;
+    const natifN = Number(actuel.native.split('.').pop());
+    if (natifN < infos.natifMin) { dire('Une nouvelle version est à installer depuis la page de Promenons-nous.'); return; }
+    const { bundles } = await Maj.list();
+    const connu = bundles.find((b) => b.version === infos.version);
+    if (connu?.status === 'error') return; // cette version a déjà planté ici
+    const paquet = connu && connu.status !== 'downloading' ? connu
+      : await Maj.download({ url: `${base}maj/${infos.version}.zip`, version: infos.version, checksum: infos.checksum });
+    if (chargement) await chargement;
+    // Jamais pendant une sortie ou un signalement : le changement recharge l'appli.
+    if (enSortie || $('sortie').disabled || !['accueil', 'infos'].includes(ecran)) { majLe = 0; return; }
+    await Maj.set({ id: paquet.id });
+  } catch { /* hors ligne : on réessaiera à la prochaine ouverture */ } finally { majEnCours = false; }
+}
+
 // ---------- Branchements ----------
 for (const [type, t] of Object.entries(TYPES)) {
   const b = document.createElement('button');
@@ -422,7 +459,7 @@ carte.on('moveend', () => {
   clearTimeout(apresDeplacement);
   apresDeplacement = setTimeout(() => { if (ecran === 'dimanche') dimanches(); else if (!document.hidden && !suivre) charger(); }, 600);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); if (enSortie && !natif) garderEcran(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); chercherMaj(); if (enSortie && !natif) garderEcran(true); } });
 window.addEventListener('online', charger);
 setInterval(() => { if (!document.hidden) charger(); }, 30000);
 
@@ -432,3 +469,5 @@ if (natif) {
 if (!memoire.lire('accueilVu', false)) { memoire.ecrire('accueilVu', true); montrer('infos'); } else montrer('accueil');
 charger();
 suivreGPS(false).catch(() => dire('GPS indisponible.'));
+fetch('version.json').then((r) => r.json()).then((v) => { $('version').textContent = `Version ${v.version}`; }).catch(() => {});
+if (natif) Maj.notifyAppReady().then(chercherMaj, () => {});
