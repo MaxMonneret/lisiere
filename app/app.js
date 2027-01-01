@@ -19,8 +19,8 @@ const Notifs = registerPlugin('LocalNotifications');
 
 // ---------- Mémoire du téléphone ----------
 const memoire = {
-  lire(cle, defaut) { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } },
-  ecrire(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+  lire(cle, defaut) { try { return JSON.parse(localStorage.getItem(`promenons-nous.${cle}`)) ?? defaut; } catch { return defaut; } },
+  ecrire(cle, v) { try { localStorage.setItem(`promenons-nous.${cle}`, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
 };
 let jeton = memoire.lire('jeton', null);
 if (!jeton) { jeton = crypto.randomUUID(); memoire.ecrire('jeton', jeton); }
@@ -320,7 +320,7 @@ async function suivreGPS(arrierePlan) {
     return;
   }
   const options = { requestPermissions: true, stale: false, distanceFilter: arrierePlan ? 20 : 10 };
-  if (arrierePlan) Object.assign(options, { backgroundTitle: 'Sortie en cours', backgroundMessage: 'Lisière surveille les chasses signalées autour de toi.' });
+  if (arrierePlan) Object.assign(options, { backgroundTitle: 'Sortie en cours', backgroundMessage: 'Promenons-nous surveille les chasses signalées autour de toi.' });
   const ancien = veilleur;
   const nouveau = await GPS.addWatcher(options, (p, erreur) => {
     if (moi !== tour) return;
