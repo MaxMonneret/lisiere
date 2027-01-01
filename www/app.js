@@ -275,7 +275,26 @@ function verifierAlerte() {
   montrer('alerte');
   if (natif) {
     Notifs.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: titre, body: texte, channelId: 'alertes' }] }).catch(() => {});
-  } else navigator.vibrate?.([400, 200, 400]);
+  } else { navigator.vibrate?.([400, 200, 400]); biper(); }
+}
+
+// ---------- Version web (iPhone) : écran allumé et bip ----------
+let son = null, ecranAllume = null;
+async function garderEcran(oui) {
+  if (oui) {
+    try { ecranAllume = await navigator.wakeLock.request('screen'); } catch { ecranAllume = null; }
+  } else { ecranAllume?.release().catch(() => {}); ecranAllume = null; }
+  return Boolean(ecranAllume);
+}
+function biper() {
+  if (!son) return;
+  son.resume().catch(() => {});
+  for (const t of [0, 0.35, 0.7]) {
+    const o = son.createOscillator(), g = son.createGain();
+    o.frequency.value = 880; g.gain.value = 0.4;
+    o.connect(g).connect(son.destination);
+    o.start(son.currentTime + t); o.stop(son.currentTime + t + 0.2);
+  }
 }
 
 // ---------- Position ----------
@@ -325,6 +344,9 @@ function marquerSortie(oui) {
 async function basculerSortie() {
   const oui = !enSortie;
   $('sortie').disabled = true;
+  if (oui && !natif) { // le son doit être activé pendant l'appui
+    try { son ??= new (window.AudioContext || window.webkitAudioContext)(); son.resume(); } catch { son = null; }
+  }
   try {
     if (oui && natif) {
       const { display } = await Notifs.requestPermissions();
@@ -335,7 +357,13 @@ async function basculerSortie() {
     }
     await suivreGPS(oui);
     marquerSortie(oui);
-    if (oui) { alertees.clear(); dire(natif ? 'Tu peux verrouiller ton téléphone, les alertes restent actives.' : "Dans un navigateur, garde l'écran allumé."); }
+    const allume = natif ? true : await garderEcran(oui);
+    if (oui) {
+      alertees.clear();
+      dire(natif ? 'Tu peux verrouiller ton téléphone, les alertes restent actives.'
+        : allume ? "L'écran reste allumé. Ne verrouille pas ton téléphone, sinon les alertes s'arrêtent."
+        : "Garde l'écran allumé : téléphone verrouillé, les alertes s'arrêtent.");
+    }
   } catch { dire("Impossible d'activer le GPS."); } finally { $('sortie').disabled = false; }
 }
 
@@ -395,7 +423,7 @@ carte.on('moveend', () => {
   clearTimeout(apresDeplacement);
   apresDeplacement = setTimeout(() => { if (ecran === 'dimanche') dimanches(); else if (!document.hidden && !suivre) charger(); }, 600);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) charger(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); if (enSortie && !natif) garderEcran(true); } });
 window.addEventListener('online', charger);
 setInterval(() => { if (!document.hidden) charger(); }, 30000);
 

@@ -10,6 +10,10 @@ Appli Android de test : promeneurs et joggeurs signalent les chasses en cours, e
 
 **Aucun signalement ne veut pas dire aucune chasse.** Reste visible, sur les sentiers, et respecte les panneaux. Urgences : 112.
 
+## iPhone
+
+Ouvre **https://maxmonneret.github.io/lisiere/** dans Safari, puis Partager > Sur l'écran d'accueil. Les alertes ne marchent que si l'écran reste allumé.
+
 ## Données
 
 Un signalement contient son type, l'heure, une position arrondie à environ 200 m et un numéro aléatoire propre au téléphone. Ce numéro est effacé au bout de 7 jours et le signalement au bout d'un an, lors du premier signalement reçu après ce délai. Aucun nom, e-mail ou trajet n'est enregistré.
