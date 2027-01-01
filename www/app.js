@@ -87,10 +87,7 @@ function dire(texte) {
 }
 
 const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-function age(iso) {
-  const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
-  return m < 1 ? "À l'instant" : m < 60 ? `Il y a ${m} min` : `Il y a ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
-}
+const signe = (z) => `${heure(z.vu_le ?? z.dernier_vu)} par ${z.mien ? 'toi' : z.pseudo || 'un anonyme'}`;
 const auBord = (z) => position ? Math.max(0, carte.distance([position.lat, position.lng], [z.lat, z.lng]) - TYPES[z.type].rayon) : null;
 function distance(z) {
   const d = auBord(z);
@@ -98,14 +95,14 @@ function distance(z) {
   if (d === 0) return 'Ici';
   return d < 1000 ? `${Math.max(50, Math.round(d / 50) * 50)}\u00a0m` : `${(d / 1000).toFixed(1).replace('.', ',')}\u00a0km`;
 }
-const avis = (z) => z.enAttente ? 'En attente de réseau' : z.mien ? 'Signalé par toi'
+const avis = (z) => z.enAttente ? 'En attente de réseau'
   : z.confirmations > 1 ? `Confirmé par ${z.confirmations} personnes`
   : z.confirmations === 1 ? 'Confirmé par 1 personne' : 'Pas encore confirmé';
 
 function actives() {
   const t = Date.now();
   const locales = attente.map((a) => ({
-    id: a.p_id, type: a.p_type, lat: a.p_lat, lng: a.p_lng, dernier_vu: a.p_vu_le,
+    id: a.p_id, type: a.p_type, lat: a.p_lat, lng: a.p_lng, dernier_vu: a.p_vu_le, vu_le: a.p_vu_le, pseudo: a.p_pseudo,
     expire_le: new Date(Date.parse(a.p_vu_le) + 3 * 3600e3).toISOString(),
     confirmations: 0, mien: true, mon_avis: null, enAttente: true
   }));
@@ -142,7 +139,7 @@ function dessiner() {
     const p = document.createElement('small');
     const d = document.createElement('span');
     g.textContent = TYPES[z.type].nom;
-    p.textContent = `${age(z.dernier_vu)}, ${avis(z).toLowerCase()}`;
+    p.textContent = `${signe(z)}, ${avis(z).toLowerCase()}`;
     d.textContent = distance(z);
     g.append(p); b.append(g, d);
     b.onclick = () => { ouvrir(z.id); carte.setView([z.lat, z.lng], Math.max(carte.getZoom(), 14)); suivre = false; };
@@ -156,7 +153,7 @@ function dessiner() {
     const sansAvis = z.mon_avis === null || z.mon_avis === undefined;
     $('zone-titre').textContent = TYPES[z.type].nom;
     $('zone-distance').textContent = distance(z);
-    $('zone-detail').textContent = `${age(z.dernier_vu)}. ${avis(z)}. Disparaît à ${heure(z.expire_le)} sans nouvelle confirmation.`;
+    $('zone-detail').textContent = `Signalé à ${signe(z)}. ${avis(z)}${z.confirmations ? `, vu la dernière fois à ${heure(z.dernier_vu)}` : ''}. Disparaît à ${heure(z.expire_le)} sans nouvelle confirmation.`;
     $('zone-avis').hidden = z.mien || !proche;
     $('annuler-zone').hidden = !z.mien;
     $('zone-info').textContent = z.mien ? '' : !proche ? 'Tu pourras donner ton avis à moins de 1 km de la zone.'
@@ -219,7 +216,7 @@ async function signaler(type) {
   const arrondi = (v) => Number((Math.round(v / 0.002) * 0.002).toFixed(3));
   dernierEnvoi = crypto.randomUUID();
   const moi = dernierEnvoi;
-  attente.push({ p_id: moi, p_type: type, p_lat: arrondi(position.lat), p_lng: arrondi(position.lng), p_vu_le: new Date().toISOString(), p_jeton: jeton });
+  attente.push({ p_id: moi, p_type: type, p_lat: arrondi(position.lat), p_lng: arrondi(position.lng), p_vu_le: new Date().toISOString(), p_jeton: jeton, p_pseudo: $('pseudo').value.trim() || null });
   memoire.ecrire('attente', attente);
   $('envoye-titre').textContent = 'Envoi en cours…';
   $('envoye-texte').textContent = TYPES[type].nom;
@@ -268,7 +265,7 @@ function verifierAlerte() {
   if (!z) return;
   alertees.add(z.id);
   const titre = auBord(z) === 0 ? 'Tu es dans une zone de chasse signalée' : `Chasse signalée à ${distance(z)}`;
-  const texte = `${TYPES[z.type].nom}. ${age(z.dernier_vu)}. ${avis(z)}.`;
+  const texte = `${TYPES[z.type].nom}, signalé à ${signe(z)}. ${avis(z)}.`;
   choisie = z.id;
   $('alerte-titre').textContent = titre;
   $('alerte-texte').textContent = texte;
@@ -395,6 +392,8 @@ for (const [type, t] of Object.entries(TYPES)) {
   b.onclick = () => signaler(type);
   $('types').append(b);
 }
+$('pseudo').value = memoire.lire('pseudo', '');
+$('pseudo').oninput = () => memoire.ecrire('pseudo', $('pseudo').value.trim());
 document.querySelectorAll('.retour').forEach((b) => { b.onclick = () => montrer('accueil'); });
 $('signaler').onclick = () => montrer('types');
 $('sortie').onclick = basculerSortie;

@@ -33,7 +33,9 @@ section>button{display:block;margin-top:8px}
 #liste{max-height:22vh;overflow-y:auto}
 #liste button{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #dfe3d8;border-radius:0;padding:5px 0;text-align:left}
 #liste small{display:block;font-size:13px;font-weight:400;color:var(--gris)}
-#types{margin-top:12px}
+#types{margin:12px 0}
+label{font-size:15px;font-weight:700}
+input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:2px solid #8a9684;border-radius:12px;font:inherit;font-size:16px;color:inherit;background:#fff}
 #types button{min-height:88px;padding:12px;text-align:left;line-height:1.15;background:#fbe3d3}
 #types svg{display:block;margin-bottom:10px}
 #p-alerte{background:var(--orange);color:#fff}

@@ -18,7 +18,7 @@ Ouvre **https://maxmonneret.github.io/lisiere/app/** dans Safari, puis Partager 
 
 ## Données
 
-Un signalement contient son type, l'heure, une position arrondie à environ 200 m et un numéro aléatoire propre au téléphone. Ce numéro est effacé au bout de 7 jours et le signalement au bout d'un an, lors du premier signalement reçu après ce délai. Aucun nom, e-mail ou trajet n'est enregistré.
+Un signalement contient son type, l'heure, une position arrondie à environ 200 m, un pseudo facultatif (visible par tous) et un numéro aléatoire propre au téléphone (jamais affiché). Le pseudo et le numéro sont effacés après 7 jours, et le signalement après un an, lors du premier signalement reçu après ces délais. Aucun e-mail ni trajet n'est enregistré.
 
 ## Développement
 

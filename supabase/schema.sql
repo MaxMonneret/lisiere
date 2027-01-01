@@ -18,6 +18,7 @@ create table if not exists prive.signalements (
   recu_le timestamptz not null default now(),
   jeton uuid
 );
+alter table prive.signalements add column if not exists pseudo text;
 create index if not exists signalements_expire on prive.signalements (expire_le);
 create index if not exists signalements_vu on prive.signalements (vu_le);
 create index if not exists signalements_recu on prive.signalements (recu_le);
@@ -33,9 +34,13 @@ create table if not exists prive.votes (
 alter table prive.signalements enable row level security;
 alter table prive.votes enable row level security;
 
+-- Anciennes signatures, remplacées ci-dessous.
+drop function if exists public.signaler(uuid, text, double precision, double precision, timestamptz, uuid);
+drop function if exists public.lister(double precision, double precision, double precision, double precision, uuid);
+
 create or replace function public.signaler(
   p_id uuid, p_type text, p_lat double precision, p_lng double precision,
-  p_vu_le timestamptz, p_jeton uuid
+  p_vu_le timestamptz, p_jeton uuid, p_pseudo text default null
 ) returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_vu timestamptz := least(p_vu_le, now());
@@ -65,17 +70,18 @@ begin
     raise exception 'Trop de signalements en ce moment, réessaie plus tard.';
   end if;
 
-  -- Ménage : plus de lien avec un téléphone après 7 jours, effacement après 1 an.
+  -- Ménage : ni pseudo ni lien avec un téléphone après 7 jours, effacement après 1 an.
   delete from prive.signalements where vu_le < now() - interval '1 year';
   delete from prive.votes where le < now() - interval '7 days';
-  update prive.signalements set jeton = null
+  update prive.signalements set jeton = null, pseudo = null
     where jeton is not null and recu_le < now() - interval '7 days';
 
-  insert into prive.signalements (id, type, lat, lng, vu_le, dernier_vu, expire_le, jeton)
+  insert into prive.signalements (id, type, lat, lng, vu_le, dernier_vu, expire_le, jeton, pseudo)
   values (p_id, p_type,
     round((p_lat / 0.002)::numeric) * 0.002,
     round((p_lng / 0.002)::numeric) * 0.002,
-    v_vu, v_vu, v_vu + interval '3 hours', p_jeton)
+    v_vu, v_vu, v_vu + interval '3 hours', p_jeton,
+    nullif(trim(left(regexp_replace(p_pseudo, '[[:cntrl:]<>@/]', '', 'g'), 20)), ''))
   on conflict (id) do nothing;
 end $$;
 
@@ -119,12 +125,14 @@ create or replace function public.lister(
 ) returns table (
   id uuid, type text, lat double precision, lng double precision,
   dernier_vu timestamptz, expire_le timestamptz,
-  confirmations bigint, mien boolean, mon_avis boolean
+  confirmations bigint, mien boolean, mon_avis boolean,
+  vu_le timestamptz, pseudo text
 ) language sql stable security definer set search_path = '' as $$
   select s.id, s.type, s.lat, s.lng, s.dernier_vu, s.expire_le,
     (select count(*) from prive.votes v where v.signalement = s.id and v.present),
     coalesce(s.jeton = p_jeton, false),
-    (select v.present from prive.votes v where v.signalement = s.id and v.jeton = p_jeton)
+    (select v.present from prive.votes v where v.signalement = s.id and v.jeton = p_jeton),
+    s.vu_le, s.pseudo
   from prive.signalements s
   where s.expire_le > now()
     and s.lat between p_sud and p_nord and s.lng between p_ouest and p_est
@@ -153,14 +161,14 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke all on function
-  public.signaler(uuid, text, double precision, double precision, timestamptz, uuid),
+  public.signaler(uuid, text, double precision, double precision, timestamptz, uuid, text),
   public.voter(uuid, boolean, uuid),
   public.annuler(uuid, uuid),
   public.lister(double precision, double precision, double precision, double precision, uuid),
   public.dimanches(double precision, double precision, double precision, double precision)
 from public;
 grant execute on function
-  public.signaler(uuid, text, double precision, double precision, timestamptz, uuid),
+  public.signaler(uuid, text, double precision, double precision, timestamptz, uuid, text),
   public.voter(uuid, boolean, uuid),
   public.annuler(uuid, uuid),
   public.lister(double precision, double precision, double precision, double precision, uuid),
