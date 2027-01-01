@@ -44,7 +44,9 @@
   <section id="p-types" hidden>
     <h1>Qu'as-tu remarqué ?</h1>
     <div id="types"></div>
-    <p class="note">Un appui suffit. On partage une zone approximative, sans nom ni photo, pendant 3 h.</p>
+    <label for="pseudo">Signer avec un pseudo (facultatif)</label>
+    <input id="pseudo" maxlength="20" autocomplete="off" placeholder="Anonyme">
+    <p class="note">Un appui sur un des choix envoie le signalement. Ton pseudo et l'heure seront visibles par tous. Évite ton nom de famille.</p>
     <button class="simple retour">Fermer</button>
   </section>
 
@@ -76,7 +78,7 @@
   <section id="p-infos" hidden>
     <h1>À savoir</h1>
     <p>Promenons-nous est une version de test. Elle dépend de ce que les autres signalent : reste visible, sur les sentiers, et respecte les panneaux. En cas d'urgence, appelle le 112.</p>
-    <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m. Il est relié à un numéro aléatoire propre à ce téléphone, effacé au bout de 7 jours. Le signalement est supprimé au plus tard un peu après un an.</p>
+    <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m, et ton pseudo si tu en mets un. Tout cela est visible par tous. Il est aussi relié à un numéro aléatoire propre à ce téléphone, jamais affiché. Le pseudo et ce numéro sont effacés après 7 jours, au signalement suivant reçu. Le signalement est supprimé au plus tard un peu après un an.</p>
     <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Les fonds de carte viennent de l'IGN.</p>
     <p>Signale une zone, jamais une personne. Gêner volontairement une chasse est interdit.</p>
     <button class="sombre retour">Compris</button>
