@@ -2,7 +2,9 @@
 
 Appli Android de test : promeneurs et joggeurs signalent les chasses en cours, et les suivants sont prévenus.
 
-**[Télécharger l'APK](https://github.com/MaxMonneret/lisiere/releases/latest/download/lisiere.apk)** (Android 8 ou plus récent)
+**[Installer Lisière (Android et iPhone)](https://maxmonneret.github.io/lisiere/)**
+
+Sur Android :
 
 1. Ouvre le fichier téléchargé et autorise l'installation depuis ton navigateur si Android le demande.
 2. Autorise la position et les notifications.
@@ -12,7 +14,7 @@ Appli Android de test : promeneurs et joggeurs signalent les chasses en cours, e
 
 ## iPhone
 
-Ouvre **https://maxmonneret.github.io/lisiere/** dans Safari, puis Partager > Sur l'écran d'accueil. Les alertes ne marchent que si l'écran reste allumé.
+Ouvre **https://maxmonneret.github.io/lisiere/app/** dans Safari, puis Partager > Sur l'écran d'accueil. Les alertes ne marchent que si l'écran reste allumé.
 
 ## Données
 
@@ -21,6 +23,7 @@ Un signalement contient son type, l'heure, une position arrondie à environ 200 
 ## Développement
 
 - `www/` : l'appli. `android/` : le projet Android (Capacitor). `supabase/schema.sql` : la base.
+- `site/` : la page d'installation. `./publier-web.sh` met en ligne la page et la version iPhone.
 - Chaque envoi sur `main` fabrique un APK et le publie dans les Releases.
 - Pour que les mises à jour s'installent par-dessus l'ancienne version, les secrets `CLE_BASE64` et `CLE_MOT_DE_PASSE` doivent contenir la clé de signature.
 - Fond de carte : IGN Géoplateforme. Carte : Leaflet (BSD-2). Police : Overpass (OFL).
