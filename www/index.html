@@ -23,8 +23,9 @@
     <button id="infos" aria-label="Informations et confidentialité">?</button>
   </div>
   <div class="onglets">
-    <button id="o-direct" aria-pressed="true">En ce moment</button>
-    <button id="o-dimanche" aria-pressed="false">Le dimanche</button>
+    <button id="o-direct" aria-pressed="true">En direct</button>
+    <button id="o-dimanche" aria-pressed="false">Dimanche</button>
+    <button id="o-activite" aria-pressed="false">Activité</button>
   </div>
 </header>
 
@@ -39,6 +40,16 @@
     <div id="liste"></div>
     <button id="signaler" class="fort">Signaler une chasse</button>
     <button id="sortie" class="cadre">Démarrer ma sortie</button>
+  </section>
+
+  <section id="p-bienvenue" hidden>
+    <h1>Le loup y est ? On se prévient</h1>
+    <p><b>Tu vois un panneau de battue ou entends des tirs ?</b> Signale-le en deux appuis.</p>
+    <p><b>Tu pars courir ou te promener ?</b> Touche « Démarrer ma sortie » et tu seras prévenu en approchant d'une zone signalée.</p>
+    <p class="note">Aucun signalement ne veut pas dire aucune chasse. Reste visible et respecte les panneaux. Urgences : 112.</p>
+    <p class="note">Tes signalements (type, heure, zone approximative, pseudo facultatif) sont visibles par tous.</p>
+    <button class="sombre retour">C'est parti</button>
+    <button id="voir-donnees" class="simple">Ce que l'appli garde de moi</button>
   </section>
 
   <section id="p-types" hidden>
@@ -75,11 +86,36 @@
     <p class="note">Un secteur sans cercle n'a pas été signalé. Il peut quand même être chassé.</p>
   </section>
 
+  <section id="p-activite" hidden>
+    <h1 id="act-titre"></h1>
+    <p id="act-texte"></p>
+    <div class="chiffres">
+      <div><strong id="act-sorties"></strong><span id="act-sorties-nom"></span></div>
+      <div><strong id="act-km"></strong><span>km</span></div>
+      <div><strong id="act-calmes"></strong><span>sans alerte</span></div>
+    </div>
+    <div class="ligne"><b id="act-niveau"></b><span id="act-prochain" class="note"></span></div>
+    <div class="jauge"><div id="act-jauge"></div></div>
+    <p class="note">Compte ce qui aide vraiment : tes signalements confirmés par d'autres et tes avis « Toujours là » ou « Plus rien ».</p>
+    <h2>Autour de toi</h2>
+    <p id="act-secteur"></p>
+    <div id="act-fil"></div>
+    <button id="inviter" class="fort">Inviter un ami</button>
+    <p class="note">Plus vous êtes nombreux sur vos chemins, plus les alertes arrivent tôt.</p>
+  </section>
+
+  <section id="p-bilan" hidden>
+    <h1 id="bilan-titre"></h1>
+    <p id="bilan-texte"></p>
+    <button id="bilan-activite" class="sombre">Voir mon activité</button>
+    <button class="simple retour">Retour à la carte</button>
+  </section>
+
   <section id="p-infos" hidden>
     <h1>À savoir</h1>
-    <p>Promenons-nous est une version de test. Elle dépend de ce que les autres signalent : reste visible, sur les sentiers, et respecte les panneaux. En cas d'urgence, appelle le 112.</p>
+    <p>Version de test, qui dépend de ce que les autres signalent. Reste visible et sur les sentiers. Urgences : 112.</p>
     <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m, et ton pseudo si tu en mets un. Tout cela est visible par tous. Il est aussi relié à un numéro aléatoire propre à ce téléphone, jamais affiché. Le pseudo et ce numéro sont effacés après 7 jours, au signalement suivant reçu. Le signalement est supprimé au plus tard un peu après un an.</p>
-    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Les fonds de carte viennent de l'IGN.</p>
+    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Le nombre de sorties et les kilomètres restent dans ce téléphone. Quand une alerte s'affiche, le serveur compte une personne prévenue, sans dire qui. Les fonds de carte viennent de l'IGN.</p>
     <p>Signale une zone, jamais une personne. Gêner volontairement une chasse est interdit.</p>
     <p id="version" class="note"></p>
     <button class="sombre retour">Compris</button>

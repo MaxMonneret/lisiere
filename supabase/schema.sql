@@ -174,3 +174,60 @@ grant execute on function
   public.lister(double precision, double precision, double precision, double precision, uuid),
   public.dimanches(double precision, double precision, double precision, double precision)
 to anon, authenticated;
+
+-- Une ligne par téléphone prévenu, pour dire à l'auteur que son signalement a servi.
+create table if not exists prive.alertes (
+  signalement uuid not null references prive.signalements (id) on delete cascade,
+  jeton uuid not null,
+  le timestamptz not null default now(),
+  primary key (signalement, jeton)
+);
+alter table prive.alertes enable row level security;
+
+create or replace function public.prevenu(p_id uuid, p_jeton uuid)
+returns void language sql security definer set search_path = '' as $$
+  delete from prive.alertes where le < now() - interval '7 days';
+  insert into prive.alertes (signalement, jeton)
+  select s.id, p_jeton from prive.signalements s
+  where s.id = p_id and p_jeton is not null and s.expire_le > now() and s.jeton is distinct from p_jeton
+  on conflict do nothing;
+$$;
+
+create or replace function public.mes_signalements(p_jeton uuid)
+returns table (id uuid, confirmations bigint, prevenus bigint)
+language sql stable security definer set search_path = '' as $$
+  select s.id,
+    (select count(*) from prive.votes v where v.signalement = s.id and v.present),
+    (select count(*) from prive.alertes a where a.signalement = s.id)
+  from prive.signalements s where s.jeton = p_jeton and s.recu_le > now() - interval '7 days';
+$$;
+
+-- Activité d'un secteur : chiffres de la semaine et signalements des dernières 24 h.
+create or replace function public.activite(
+  p_sud double precision, p_ouest double precision,
+  p_nord double precision, p_est double precision
+) returns json language sql stable security definer set search_path = '' as $$
+  with s as (
+    select * from prive.signalements
+    where vu_le > now() - interval '7 days'
+      and lat between p_sud and p_nord and lng between p_ouest and p_est
+  ), v as (select v.* from prive.votes v join s on s.id = v.signalement)
+  select json_build_object(
+    'signalements', (select count(*) from s),
+    'prevenus', (select count(*) from prive.alertes a join s on s.id = a.signalement),
+    'participants', (select count(*) from (select jeton from s where jeton is not null union select jeton from v) p),
+    'fil', coalesce((select json_agg(f) from (
+      select s.type, s.lat, s.lng, s.vu_le, s.pseudo, s.expire_le > now() as actif,
+        (select count(*) from v where v.signalement = s.id and v.present) as confirmations
+      from s where s.vu_le > now() - interval '24 hours'
+      order by s.vu_le desc limit 30) f), '[]'::json));
+$$;
+
+revoke all on function
+  public.prevenu(uuid, uuid), public.mes_signalements(uuid),
+  public.activite(double precision, double precision, double precision, double precision)
+from public;
+grant execute on function
+  public.prevenu(uuid, uuid), public.mes_signalements(uuid),
+  public.activite(double precision, double precision, double precision, double precision)
+to anon, authenticated;

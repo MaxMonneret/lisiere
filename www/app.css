@@ -19,6 +19,7 @@ header strong{font-size:18px;font-weight:800}
 #etat{flex:1;text-align:right;font-size:13px;color:#cfdccb}
 #infos{flex:none;width:44px;min-height:44px}
 .onglets,.deux,#types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.onglets{grid-template-columns:repeat(3,1fr);gap:6px}
 .onglets button{min-height:44px;border-radius:11px;background:#35493c}
 .onglets [aria-pressed=true]{background:#fff;color:var(--encre)}
 #centrer{position:absolute;z-index:2;right:12px;top:calc(130px + var(--haut));width:48px;height:48px;padding:0;display:grid;place-items:center;background:#fff;box-shadow:0 1px 6px #0005}
@@ -38,6 +39,15 @@ label{font-size:15px;font-weight:700}
 input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:2px solid #8a9684;border-radius:12px;font:inherit;font-size:16px;color:inherit;background:#fff}
 #types button{min-height:88px;padding:12px;text-align:left;line-height:1.15;background:#fbe3d3}
 #types svg{display:block;margin-bottom:10px}
+.chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 18px;text-align:center}
+.chiffres div{padding:12px 4px 10px;border-radius:14px;background:#e3edd7}
+.chiffres strong{display:block;font-size:28px;line-height:1.1;font-weight:800}
+.chiffres span{font-size:14px}
+.jauge{height:10px;margin-top:6px;border-radius:5px;background:#dfe3d8;overflow:hidden}
+.jauge div{height:100%;border-radius:5px;background:var(--orange)}
+h2{margin:22px 0 0;font-size:19px;line-height:1.2}
+#act-fil div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #dfe3d8;font-weight:700}
+#act-fil small{display:block;font-size:13px;font-weight:400;color:var(--gris)}
 #p-alerte{background:var(--orange);color:#fff}
 #p-alerte h1{font-size:32px}
 #sortie[aria-pressed=true]{background:#1b5fc1;color:#fff;border-color:#1b5fc1}
