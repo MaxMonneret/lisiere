@@ -2,7 +2,8 @@ name: Fabriquer l'APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'supabase/**']
+    # www/ n'est pas listé : ces changements arrivent par la mise à jour automatique.
+    paths: ['android/**', 'package*.json', 'capacitor.config.json', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +17,8 @@ jobs:
       NUMERO_VERSION: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,6 +27,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      - run: ./version.sh > www/version.json
       - run: npx cap sync android
       - name: Préparer la clé de signature
         env:

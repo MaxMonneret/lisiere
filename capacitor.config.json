@@ -12,6 +12,13 @@
     },
     "SystemBars": {
       "style": "LIGHT"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": "",
+      "appReadyTimeout": 15000
     }
   }
 }

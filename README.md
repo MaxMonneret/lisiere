@@ -24,6 +24,7 @@ Un signalement contient son type, l'heure, une position arrondie à environ 200 
 
 - `www/` : l'appli. `android/` : le projet Android (Capacitor). `supabase/schema.sql` : la base.
 - `site/` : la page d'installation. `./publier-web.sh` met en ligne la page et la version iPhone.
-- Chaque envoi sur `main` fabrique un APK et le publie dans les Releases.
+- Les changements de `www/` arrivent seuls sur les téléphones, à l'ouverture de l'appli, après `./publier-web.sh`.
+- Un envoi sur `main` qui touche la partie Android fabrique un APK et le publie dans les Releases.
 - Pour que les mises à jour s'installent par-dessus l'ancienne version, les secrets `CLE_BASE64` et `CLE_MOT_DE_PASSE` doivent contenir la clé de signature.
 - Fond de carte : IGN Géoplateforme. Carte : Leaflet (BSD-2). Police : Overpass (OFL).
