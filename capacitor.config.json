@@ -1,6 +1,6 @@
 {
-  "appId": "fr.maxmonneret.lisiere",
-  "appName": "Lisière",
+  "appId": "fr.maxmonneret.promenonsnous",
+  "appName": "Promenons-nous",
   "webDir": "www",
   "android": {
     "useLegacyBridge": true

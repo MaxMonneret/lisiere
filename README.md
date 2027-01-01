@@ -1,8 +1,8 @@
-# Lisière
+# Promenons-nous
 
 Appli Android de test : promeneurs et joggeurs signalent les chasses en cours, et les suivants sont prévenus.
 
-**[Installer Lisière (Android et iPhone)](https://maxmonneret.github.io/lisiere/)**
+**[Installer Promenons-nous (Android et iPhone)](https://maxmonneret.github.io/lisiere/)**
 
 Sur Android :
 

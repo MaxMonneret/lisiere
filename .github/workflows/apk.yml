@@ -51,7 +51,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk lisiere.apk
-          gh release create "v0.1.$NUMERO_VERSION" lisiere.apk --target "$GITHUB_SHA" --latest \
-            --title "Lisière 0.1.$NUMERO_VERSION (test)" \
-            --notes "Télécharge lisiere.apk ci-dessous, puis ouvre-le sur ton téléphone Android (8 ou plus récent)."
+          cp android/app/build/outputs/apk/release/app-release.apk promenons-nous.apk
+          cp promenons-nous.apk lisiere.apk # ancien lien, déjà partagé
+          gh release create "v0.2.$NUMERO_VERSION" promenons-nous.apk lisiere.apk --target "$GITHUB_SHA" --latest \
+            --title "Promenons-nous 0.2.$NUMERO_VERSION (test)" \
+            --notes "Télécharge promenons-nous.apk ci-dessous, puis ouvre-le sur ton téléphone Android (8 ou plus récent)."

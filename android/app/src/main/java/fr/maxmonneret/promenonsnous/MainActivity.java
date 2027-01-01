@@ -1,4 +1,4 @@
-package fr.maxmonneret.lisiere;
+package fr.maxmonneret.promenonsnous;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

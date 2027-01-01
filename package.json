@@ -1,6 +1,6 @@
 {
-  "name": "lisiere",
-  "version": "0.1.0",
+  "name": "promenons-nous",
+  "version": "0.2.0",
   "private": true,
   "description": "Signaler les chasses en cours aux promeneurs et joggeurs",
   "scripts": {

@@ -1,4 +1,4 @@
--- Base de données de Lisière (Supabase / PostgreSQL).
+-- Base de données de Promenons-nous (Supabase / PostgreSQL).
 -- Peut être relancé sans effacer de données.
 --
 -- Les tables sont dans un schéma non exposé : l'appli ne passe que par les

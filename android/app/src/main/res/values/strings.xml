@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Lisière</string>
-    <string name="title_activity_main">Lisière</string>
-    <string name="package_name">fr.maxmonneret.lisiere</string>
-    <string name="custom_url_scheme">fr.maxmonneret.lisiere</string>
+    <string name="app_name">Promenons-nous</string>
+    <string name="title_activity_main">Promenons-nous</string>
+    <string name="package_name">fr.maxmonneret.promenonsnous</string>
+    <string name="custom_url_scheme">fr.maxmonneret.promenonsnous</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Sortie en cours</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_notif</string>
     <string name="capacitor_background_geolocation_notification_color">#C23F08</string>
