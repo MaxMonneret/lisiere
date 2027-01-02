@@ -13,6 +13,8 @@ git archive HEAD:www | tar x -C "$T/app"
 ./version.sh > "$T/app/version.json"
 V=$(sed 's/.*:"\(.*\)".*/\1/' "$T/app/version.json")
 (cd "$T/app" && zip -qr "../maj/$V.zip" .)
+# Sur le web, chaque version a ses propres adresses : le navigateur ne mélange pas ancien et nouveau code.
+sed -i -E "s#(src|href)=\"((vendor/)?[a-z]+\.(js|css))\"#\1=\"\2?v=$V\"#" "$T/app/index.html"
 S=$(sha256sum "$T/maj/$V.zip" | cut -d' ' -f1)
 printf '{"version":"%s","checksum":"%s","natifMin":%s}\n' "$V" "$S" "$NATIF_MIN" > "$T/maj/version.json"
 git fetch -q origin gh-pages
