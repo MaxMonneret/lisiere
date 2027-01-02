@@ -163,7 +163,7 @@ function dessinerParcours() {
   if (parcours) { trait(parcours, { color: '#fff', weight: 9 }); trait(parcours, { color: '#1b5fc1', weight: 5 }); }
 }
 function dessinerIdees() {
-  const liste = idees.includes(parcours) || !parcours ? idees : [parcours, ...idees];
+  const liste = parcours ? [parcours] : idees;
   $('idees').replaceChildren(...liste.map((p) => {
     const b = document.createElement('button'), g = document.createElement('span'), n = document.createElement('small'), d = document.createElement('span');
     g.textContent = p.nom; n.textContent = p.note; d.textContent = `${km(p.m)}\u00a0km`;
@@ -173,6 +173,7 @@ function dessinerIdees() {
     return b;
   }));
   $('parcours-actions').hidden = !parcours;
+  $('parcours-choix').hidden = $('parcours-info').hidden = $('parcours-import').hidden = Boolean(parcours);
   $('courir').hidden = enSortie;
   dessinerParcours();
   const pts = (parcours ? [parcours] : idees).flatMap((p) => p.pts);
@@ -189,7 +190,7 @@ function choisirIdee(p) {
 }
 function ouvrirParcours() {
   montrer('parcours');
-  if (!calculEnCours) $('parcours-info').textContent = parcours ? 'Ton parcours actuel. Choisis une distance pour en chercher un autre.' : "Choisis une distance : l'appli cherche trois boucles qui évitent les chasses signalées.";
+  if (!calculEnCours) $('parcours-info').textContent = idees.length ? 'Touche une boucle pour la choisir.' : "Choisis une distance : l'appli cherche trois boucles qui évitent les chasses signalées.";
   dessinerIdees();
 }
 
@@ -340,7 +341,6 @@ async function importerGPX(f) {
     p.note = sur ? `Attention : traverse ${sur > 1 ? `${sur} zones signalées` : 'une zone signalée'}` : 'Importé, aucune chasse signalée dessus';
     idees = [];
     choisirIdee(p);
-    $('parcours-info').textContent = sur ? "Démarre la sortie et l'appli cherchera un détour." : "Démarre la sortie : tu seras prévenu si une chasse apparaît dessus.";
   } catch { dire("Ce fichier n'est pas un parcours GPX lisible."); }
 }
 
@@ -356,7 +356,7 @@ function brancherParcours() {
   $('parcours').onclick = ouvrirParcours;
   $('garmin').onclick = envoyerGarmin;
   $('courir').onclick = async () => { if (!enSortie) await basculerSortie(); if (enSortie) { suivre = true; montrer('accueil'); } };
-  $('retirer').onclick = () => { idees = idees.filter((i) => i !== parcours); choisirIdee(null); };
+  $('retirer').onclick = () => { choisirIdee(null); ouvrirParcours(); };
   $('detour-annuler').onclick = revenirOrigine;
   $('gpx').onchange = (e) => { importerGPX(e.target.files[0]); e.target.value = ''; };
 }

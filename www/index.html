@@ -73,18 +73,20 @@
 
   <section id="p-parcours" hidden>
     <h1>Un parcours sans chasse signalée</h1>
-    <div id="km" role="group" aria-label="Distance"></div>
+    <div id="parcours-choix"><div id="km" role="group" aria-label="Distance"></div></div>
     <p id="parcours-info" role="status"></p>
     <div id="idees"></div>
     <div id="parcours-actions" hidden>
       <button id="courir" class="fort">Partir avec ce parcours</button>
       <div class="deux">
         <button id="garmin" class="cadre">Envoyer à ma montre</button>
-        <button id="retirer" class="cadre">Retirer</button>
+        <button id="retirer" class="cadre">Changer de parcours</button>
       </div>
     </div>
+    <div id="parcours-import">
     <label class="simple" for="gpx">Ouvrir un parcours GPX (Garmin, Strava…)</label>
     <input id="gpx" type="file">
+    </div>
     <button class="simple retour">Retour à la carte</button>
     <p class="note">Calcul : FOSSGIS, chemins © OpenStreetMap. Ton point de départ leur est envoyé, sans ton pseudo.</p>
   </section>
