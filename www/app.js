@@ -56,6 +56,7 @@ carte.attributionControl.setPrefix('');
 L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
   { maxZoom: 18, attribution: '© IGN Géoplateforme' }).addTo(carte);
 const coucheZones = L.layerGroup().addTo(carte);
+const coucheParcours = L.layerGroup().addTo(carte);
 const coucheMoi = L.layerGroup().addTo(carte);
 
 // ---------- État ----------
@@ -71,7 +72,7 @@ let suivre = true;
 let veilleur = null;
 const alertees = new Set();
 
-const PANNEAUX = ['accueil', 'bienvenue', 'types', 'envoye', 'zone', 'dimanche', 'activite', 'bilan', 'infos', 'alerte'];
+const PANNEAUX = ['accueil', 'parcours', 'garmin', 'detour', 'bienvenue', 'types', 'envoye', 'zone', 'dimanche', 'activite', 'bilan', 'infos', 'alerte'];
 function montrer(nom) {
   ecran = nom;
   for (const p of PANNEAUX) $(`p-${p}`).hidden = p !== nom;
@@ -79,6 +80,7 @@ function montrer(nom) {
   $('o-dimanche').setAttribute('aria-pressed', nom === 'dimanche');
   $('o-activite').setAttribute('aria-pressed', nom === 'activite');
   dessiner();
+  dessinerParcours();
 }
 let minuterie;
 function dire(texte) {
@@ -194,7 +196,7 @@ function charger() {
       zones = new Map(recus.flat().filter((z) => TYPES[z.type]).map((z) => [z.id, z]));
       majOk = Date.now();
     } catch { /* hors ligne : on garde les zones connues jusqu'à leur expiration */ }
-  })().finally(() => { chargement = null; dessiner(); verifierAlerte(); });
+  })().finally(() => { chargement = null; dessiner(); verifierParcours(); verifierAlerte(); });
   return chargement;
 }
 
@@ -310,6 +312,7 @@ function recuePosition(lat, lng, precision, le) {
   if (premiere) carte.setView([lat, lng], 14);
   else if (suivre && !document.hidden) carte.panTo([lat, lng]);
   dessiner();
+  suivreParcours();
   verifierAlerte();
   // En arrière-plan, c'est le GPS qui cadence le chargement : les minuteries y sont ralenties.
   if (premiere || Date.now() - dernierChargement > 45000) charger();
@@ -545,6 +548,11 @@ $('pseudo').oninput = () => memoire.ecrire('pseudo', $('pseudo').value.trim());
 document.querySelectorAll('.retour').forEach((b) => { b.onclick = () => montrer('accueil'); });
 $('signaler').onclick = () => montrer('types');
 $('sortie').onclick = basculerSortie;
+brancherParcours();
+$('garmin-retour').onclick = ouvrirParcours;
+$('garmin-note').textContent = natif
+  ? "Pour sentir les alertes au poignet : dans Garmin Connect, active les notifications du téléphone pour Promenons-nous. Le détour s'affiche ici, la montre garde le tracé de départ."
+  : "Sur iPhone, l'écran doit rester allumé pour recevoir les alertes. Le détour s'affiche ici, la montre garde le tracé de départ.";
 $('infos').onclick = $('voir-donnees').onclick = () => montrer('infos');
 $('o-direct').onclick = () => montrer('accueil');
 $('o-dimanche').onclick = dimanches;
