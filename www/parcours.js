@@ -179,6 +179,7 @@ function dessinerIdees() {
   $('parcours-actions').hidden = !parcours;
   $('parcours-choix').hidden = $('parcours-info').hidden = $('parcours-import').hidden = Boolean(parcours);
   $('courir').hidden = enSortie;
+  $('parcours-titre').textContent = parcours ? 'Ton parcours' : 'Un parcours sans chasse signalée';
   dessinerParcours();
   const pts = (parcours ? [parcours] : idees).flatMap((p) => p.pts);
   if (pts.length && ecran === 'parcours') {
