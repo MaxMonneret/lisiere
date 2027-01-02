@@ -20,6 +20,10 @@ Ouvre **https://maxmonneret.github.io/lisiere/app/** dans Safari, puis Partager 
 
 Un signalement contient son type, l'heure, une position arrondie à environ 200 m, un pseudo facultatif (visible par tous) et un numéro aléatoire propre au téléphone (jamais affiché). Le pseudo et le numéro sont effacés après 7 jours, et le signalement après un an, lors du premier signalement reçu après ces délais. Aucun e-mail ni trajet n'est enregistré.
 
+## Parcours
+
+L'appli propose des boucles qui évitent les zones signalées, calcule un détour si une chasse apparaît pendant la sortie et exporte en GPX vers Garmin Connect. Le calcul passe par le serveur public Valhalla de FOSSGIS (usage raisonnable, 1 demande par seconde et par personne) : au-delà d'un test, prévoir un autre serveur.
+
 ## Développement
 
 - `www/` : l'appli. `android/` : le projet Android (Capacitor). `supabase/schema.sql` : la base.

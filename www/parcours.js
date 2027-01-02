@@ -103,16 +103,20 @@ async function calculer(points, liste) {
 }
 async function boucle(depart, km, cap, liste) {
   let rayon = km * 1000 / (2 * Math.PI * 1.25), meilleure = null;
-  for (let essai = 0; essai < 2; essai++) {
+  for (let essai = 0; essai < 3; essai++) {
     const centre = pointA(depart, cap, rayon);
     const r = await calculer([depart, ...[270, 0, 90].map((a) => pointA(centre, cap + a, rayon)), depart], liste);
-    if (!r) break;
+    if (!r) { // un point de passage est tombé dans une zone : on tourne un peu
+      if (meilleure) break;
+      cap += 40;
+      continue;
+    }
     const pts = sansImpasses(r.pts), m = longueur(pts);
     if (pts.length > 3 && (!meilleure || Math.abs(m - km * 1000) < Math.abs(meilleure.m - km * 1000))) meilleure = { pts, m };
     if (Math.abs(m / (km * 1000) - 1) < 0.12 || m < 200) break;
     rayon *= Math.min(1.8, Math.max(0.5, km * 1000 / m));
   }
-  return meilleure;
+  return meilleure && { ...meilleure, cap: cap % 360 };
 }
 
 const CAPS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
@@ -141,7 +145,7 @@ async function proposer(km) {
       if (!b || b.m < km * 600 || b.m > km * 1500 || traverse(b.pts, liste).length) continue;
       const pts = resserrer(b.pts);
       idees.push({
-        nom: `Boucle ${versLe(cap)}`, pts, m: b.m, virages: [],
+        nom: `Boucle ${versLe(b.cap)}`, pts, m: b.m, virages: [],
         note: souvent.some((s) => pts.some((p) => metres(p, [s.lat, s.lng]) < 550)) ? 'Passe par un secteur souvent signalé le dimanche'
           : liste.length ? 'Évite les chasses signalées en ce moment' : 'Aucune chasse signalée sur ce parcours'
       });
