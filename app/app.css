@@ -31,9 +31,11 @@ section>button{display:block;margin-top:8px}
 .blanc{background:#fff;color:var(--encre);min-height:54px}
 .cadre{border:2px solid currentColor;min-height:54px}
 .rouge{color:#a63304}
+#p-accueil .deux{margin-top:8px}
+#p-accueil .deux button{line-height:1.15}
 #liste{max-height:22vh;overflow-y:auto}
-#liste button{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #dfe3d8;border-radius:0;padding:5px 0;text-align:left}
-#liste small{display:block;font-size:13px;font-weight:400;color:var(--gris)}
+#idees button,#liste button{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #dfe3d8;border-radius:0;padding:5px 0;text-align:left}
+#idees small,#liste small{display:block;font-size:13px;font-weight:400;color:var(--gris)}
 #types{margin:12px 0}
 label{font-size:15px;font-weight:700}
 input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:2px solid #8a9684;border-radius:12px;font:inherit;font-size:16px;color:inherit;background:#fff}
@@ -48,7 +50,21 @@ input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:
 h2{margin:22px 0 0;font-size:19px;line-height:1.2}
 #act-fil div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #dfe3d8;font-weight:700}
 #act-fil small{display:block;font-size:13px;font-weight:400;color:var(--gris)}
-#p-alerte{background:var(--orange);color:#fff}
+#km{display:flex;gap:6px;margin:12px 0}
+#km button{flex:1;padding:4px;background:#e3edd7}
+#km [aria-pressed=true],#idees [aria-pressed=true]{background:#1b5fc1;color:#fff}
+#idees button{min-height:54px;padding:6px 10px;margin:0}
+#idees [aria-pressed=true]{border-radius:12px}
+#idees [aria-pressed=true] small{color:#fff}
+#idees{margin:12px 0}
+#parcours-actions .deux{margin-top:8px}
+#gpx{position:absolute;width:1px;height:1px;opacity:0;min-height:0}
+label.simple{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#gpx:focus-visible+button{outline:0}
+ol{margin:10px 0;padding-left:22px}
+li{margin:8px 0}
+#p-alerte,#p-detour{background:var(--orange);color:#fff}
+#p-detour h1{font-size:28px}
 #p-alerte h1{font-size:32px}
 #sortie[aria-pressed=true]{background:#1b5fc1;color:#fff;border-color:#1b5fc1}
 #message{position:absolute;z-index:4;left:16px;right:16px;top:calc(190px + var(--haut));max-width:480px;margin:auto;padding:14px;border-radius:14px;background:var(--encre);color:#fff;text-align:center}

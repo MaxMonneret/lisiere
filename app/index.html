@@ -39,7 +39,10 @@
     <p class="note">Aucun signalement ne veut pas dire aucune chasse.</p>
     <div id="liste"></div>
     <button id="signaler" class="fort">Signaler une chasse</button>
-    <button id="sortie" class="cadre">Démarrer ma sortie</button>
+    <div class="deux">
+      <button id="parcours" class="cadre">Trouver un parcours</button>
+      <button id="sortie" class="cadre">Démarrer ma sortie</button>
+    </div>
   </section>
 
   <section id="p-bienvenue" hidden>
@@ -66,6 +69,45 @@
     <p id="envoye-texte"></p>
     <button class="sombre retour">Retour à la carte</button>
     <button id="annuler-dernier" class="simple rouge">Annuler mon signalement</button>
+  </section>
+
+  <section id="p-parcours" hidden>
+    <h1 id="parcours-titre"></h1>
+    <div id="parcours-choix"><div id="km" role="group" aria-label="Distance"></div></div>
+    <p id="parcours-info" role="status"></p>
+    <div id="idees"></div>
+    <div id="parcours-actions" hidden>
+      <button id="courir" class="fort">Partir avec ce parcours</button>
+      <div class="deux">
+        <button id="garmin" class="cadre">Envoyer à ma montre</button>
+        <button id="retirer" class="cadre">Changer de parcours</button>
+      </div>
+    </div>
+    <div id="parcours-import">
+    <label class="simple" for="gpx">Ouvrir un parcours GPX (Garmin, Strava…)</label>
+    <input id="gpx" type="file">
+    </div>
+    <button class="simple retour">Retour à la carte</button>
+    <p class="note">Calcul : FOSSGIS, chemins © OpenStreetMap. Ton point de départ leur est envoyé, sans ton pseudo.</p>
+  </section>
+
+  <section id="p-garmin" hidden>
+    <h1>Mets-le sur ta montre</h1>
+    <ol>
+      <li>Ouvre le fichier avec <b>Garmin Connect</b>, choisis le type de parcours et enregistre.</li>
+      <li>Dans Garmin Connect, touche <b>Envoyer vers l'appareil</b>.</li>
+      <li>Sur la montre, lance ta course et choisis ce parcours dans la navigation.</li>
+      <li>Ici, touche <b>Partir avec ce parcours</b> et garde le téléphone sur toi.</li>
+    </ol>
+    <p id="garmin-note" class="note"></p>
+    <button id="garmin-retour" class="sombre">J'ai compris</button>
+  </section>
+
+  <section id="p-detour" role="alert" hidden>
+    <h1 id="detour-titre"></h1>
+    <p id="detour-texte"></p>
+    <button class="blanc retour">Voir la carte</button>
+    <button id="detour-annuler" class="simple">Garder mon parcours de départ</button>
   </section>
 
   <section id="p-zone" hidden>
@@ -115,7 +157,7 @@
     <h1>À savoir</h1>
     <p>Version de test, qui dépend de ce que les autres signalent. Reste visible et sur les sentiers. Urgences : 112.</p>
     <p><b>Tes données.</b> Un signalement contient son type, l'heure et une position arrondie à environ 200 m, et ton pseudo si tu en mets un. Tout cela est visible par tous. Il est aussi relié à un numéro aléatoire propre à ce téléphone, jamais affiché. Le pseudo et ce numéro sont effacés après 7 jours, au signalement suivant reçu. Le signalement est supprimé au plus tard un peu après un an.</p>
-    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Le nombre de sorties et les kilomètres restent dans ce téléphone. Quand une alerte s'affiche, le serveur compte une personne prévenue, sans dire qui. Les fonds de carte viennent de l'IGN.</p>
+    <p>Pour afficher les signalements proches, l'appli demande au serveur ceux d'un carré de plusieurs kilomètres autour de toi. Ton trajet n'est pas enregistré. Le nombre de sorties et les kilomètres restent dans ce téléphone. Quand une alerte s'affiche, le serveur compte une personne prévenue, sans dire qui. Pour calculer une boucle ou un détour, ta position est envoyée au service FOSSGIS. Les fonds de carte viennent de l'IGN.</p>
     <p>Signale une zone, jamais une personne. Gêner volontairement une chasse est interdit.</p>
     <p id="version" class="note"></p>
     <button class="sombre retour">Compris</button>
@@ -133,6 +175,7 @@
 <script src="vendor/capacitor.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="config.js"></script>
+<script src="parcours.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
